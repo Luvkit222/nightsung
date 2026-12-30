@@ -1,0 +1,89 @@
+/* Live sort, on the Activity page (livesort.js). Colours come from index.html. */
+.ls { display: grid; gap: 12px; }
+.ls-modes { flex: none; }
+.act-sort-head:has(.ls-modes) .grow { flex: 1 1 180px; min-width: 180px; }
+
+/* a cover, and the words with it */
+.ls-art { position: relative; display: grid; place-items: center; flex: none; overflow: hidden; width: 40px; height: 40px; border-radius: 7px; background: var(--row); color: var(--grey); }
+.ls-art i { position: absolute; inset: 0; background-size: cover; }
+.ls-art svg { width: 42%; height: 42%; }
+.ls-words { display: grid; gap: 1px; min-width: 0; }
+.ls-words b, .ls-words small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ls-words b { font-size: 14px; font-weight: 600; line-height: 1.3; }
+.ls-words small { font-size: 12.5px; line-height: 1.35; color: var(--grey); }
+
+/* a folder, and Failed */
+.ls-card { position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 12px 8px 8px; border: 1px solid var(--edge); border-radius: 11px; background: var(--solid); color: var(--text); font: inherit; text-align: left; }
+.ls-card .ls-words { flex: 1; }
+.ls-card em { font-style: normal; font-weight: 600; font-size: 17px; font-variant-numeric: tabular-nums; }
+.ls-card .newtag { position: absolute; top: -7px; right: 10px; padding: 1px 8px; border-radius: 4px; background: var(--accent); color: var(--on-accent); font-size: 11.5px; font-weight: 600; }
+.ls-card.fail { cursor: pointer; transition: border-color 160ms, scale 160ms var(--ease); }
+.ls-card.fail:not(:disabled) .ls-art, .ls-failed.some h4 i { background: var(--warn); color: var(--warn-text); }
+.ls-card.fail:not(:disabled) { color: var(--warn-text); }
+.ls-card.fail:not(:disabled):hover { border-color: currentColor; }
+.ls-card.fail:not(:disabled):active { scale: .98; }
+.ls-card.fail:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ls-card.fail:disabled { cursor: default; background: none; border-style: dashed; border-color: var(--line); color: var(--grey); }
+.ls-rest { justify-content: center; margin: 0; padding-inline: 14px; color: var(--grey); font-size: 13.5px; font-weight: 500; }
+
+/* the tornado and the black hole */
+.ls-whirl { position: relative; isolation: isolate; overflow: hidden; border-radius: 14px; }
+.ls-sky { height: clamp(330px, 48vh, 460px); }
+.ls canvas { position: absolute; left: 0; top: 0; width: 100%; pointer-events: none; }
+.ls-back { z-index: 0; border-radius: 14px; }
+.ls-front { z-index: 50; }
+.ls-land { position: relative; z-index: 52; display: flex; gap: 10px; padding: 12px 2px 2px; }
+.ls-land > .ls-card { flex: 1 1 170px; max-width: 280px; }
+.ls-land > .fail { margin-left: auto; }
+.ls-land > .ls-rest { flex: 0 0 auto; }
+.ls-more { position: absolute; z-index: 120; right: 14px; top: 10px; margin: 0; padding: 3px 10px; border-radius: 99px; background: color-mix(in srgb, var(--panel) 78%, transparent); color: var(--grey); font-size: 12.5px; }
+.ls-more:empty { display: none; }
+.ls-tile { position: absolute; left: 0; top: 0; display: grid; justify-items: center; will-change: transform; }
+.ls-tile .ls-art { width: 64px; height: 64px; border-radius: 10px; box-shadow: 0 6px 18px rgba(0,0,0,.34); }
+.ls-tile .ls-words { position: absolute; top: calc(100% + 6px); width: 148px; text-align: center; }
+.ls-tile .ls-words b { font-size: 13px; }
+.ls-tile .ls-words small { font-size: 12px; }
+.ls-art u, .ls-row u { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform 500ms linear; }
+.ls-tile:not(.busy) u { opacity: 0; }
+.ls-tile .ls-art u { height: 5px; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
+.ls[data-mode="hole"] .ls-tile .ls-words b { color: #F1F1EF; }
+.ls[data-mode="hole"] .ls-tile .ls-words small { color: #B9B1A9; }
+.ls[data-mode="hole"] .ls-tile .ls-words { text-shadow: 0 1px 6px #000, 0 0 2px #000; }
+.ls[data-mode="tornado"] .ls-tile .ls-words { text-shadow: 0 0 5px var(--panel), 0 0 5px var(--panel), 0 0 2px var(--panel); }
+
+/* three plain lists */
+.ls-lists { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr); gap: 20px; }
+.ls-lists section { min-width: 0; }
+.ls-lists h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+.ls-lists h4 i { min-width: 21px; padding: 0 7px; border-radius: 99px; background: var(--row); color: var(--grey); font-style: normal; font-size: 12.5px; line-height: 21px; text-align: center; font-variant-numeric: tabular-nums; }
+.ls-lists h4 i:empty, .ls-lists p:empty { display: none; }
+.ls-lists p { margin: 0 0 8px; font-size: 13.5px; }
+.ls-lists ul { display: grid; gap: 2px; max-height: 400px; margin: 0 -8px; padding: 0 8px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.ls-folders ul { gap: 8px; padding-top: 8px; margin-top: -8px; }
+.ls-row { position: relative; display: flex; align-items: center; gap: 11px; padding: 6px 8px 6px 6px; border-radius: 9px; overflow: hidden; }
+.ls-row .ls-words { flex: 1; }
+.ls-row.busy { background: var(--row); }
+.ls-row:not(.busy) u { opacity: 0; }
+.ls-row u { height: 3px; }
+.ls-what { font-size: 13px; font-variant-numeric: tabular-nums; }
+.ls-failed .ls-words small { white-space: normal; }
+.ls-failed .btn { margin-top: 10px; }
+
+/* what you have already, and what waits for you */
+.ls-trays { display: flex; flex-wrap: wrap; gap: 6px 22px; }
+.ls-trays:not(:has(.ls-tray:not([hidden]))) { display: none; }
+.ls-tray { display: flex; align-items: center; gap: 7px; min-width: 0; margin: 0; font-size: 13.5px; }
+.ls-tray svg { width: 16px; height: 16px; flex: none; color: var(--grey); }
+.ls-tray b { min-width: 20px; padding: 0 6px; border-radius: 99px; background: var(--row); font-size: 12.5px; text-align: center; }
+.ls-tray .grey { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; }
+
+@media (max-width: 860px) { .ls-lists { grid-template-columns: minmax(0,1fr); gap: 18px; } .ls-lists ul { max-height: 260px; } }
+@media (max-width: 620px) {
+  .ls-sky { height: 340px; }
+  .ls-tile .ls-art { width: 48px; height: 48px; border-radius: 8px; }
+  .ls-tile .ls-words { width: 104px; }
+  .ls-land { flex-wrap: wrap; }
+  .ls-land > .ls-card { flex: 1 1 calc(50% - 5px); max-width: none; }
+  .ls-modes { order: 5; flex: 1 1 100%; }
+  .ls-modes button { flex: 1; }
+}

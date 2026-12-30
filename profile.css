@@ -1,0 +1,63 @@
+/* Your profile, and your own pictures and banners for artists (profile.js) */
+body:not([data-page="profile"]) .for-profile { display: none !important; }
+body[data-page="profile"] main > .left, body[data-page="profile"] main > .right { display: none; }
+
+/* the menu on the left: you, at the top */
+.me-side .me-av.small { width: 20px; height: 20px; margin: 0 -1px; font-size: 11px; flex: 0 0 20px; }
+.me-side > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.me-av { position: relative; display: grid; place-items: center; overflow: hidden; border-radius: 50%; background: var(--row);
+  color: var(--text); font-weight: 600; border: 1px solid var(--edge); }
+.me-av img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.me-av.big { width: 168px; height: 168px; font-size: 56px; flex: 0 0 auto; cursor: pointer; z-index: 1; }
+.me-av.big:hover { filter: brightness(1.08); }
+.me-av.big:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+/* the top of the page: a banner behind the picture and name */
+.me-page { padding: 0; overflow: hidden; }
+.me-in { display: grid; gap: 22px; }
+.me-top, .a-hero.has-banner { position: relative; display: flex; align-items: flex-end; gap: 24px; padding: 24px; border-radius: 12px; overflow: hidden;
+  min-height: 280px; }
+.me-top:not(.has-banner) { padding: 8px; min-height: 0; }
+.me-banner, .a-banner { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; pointer-events: none; }
+.me-top .me-shade, .a-shade { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.me-top.has-banner .me-shade, .a-shade { background: linear-gradient(to top, rgba(0,0,0,.78), rgba(0,0,0,.25) 60%, rgba(0,0,0,.05)); }
+.me-top > :not(.me-banner):not(.me-shade), .a-hero.has-banner > :not(.a-banner):not(.a-shade) { position: relative; z-index: 1; }
+.me-top.has-banner .a-name, .me-top.has-banner .me-bio, .a-hero.has-banner .a-name { color: #fff; }
+.me-top.has-banner .a-line, .a-hero.has-banner .a-line { color: rgba(255,255,255,.82); }
+.me-words { min-width: 0; display: grid; gap: 6px; }
+.me-bio { margin: 0; max-width: 62ch; white-space: pre-line; }
+
+/* the small picture button, top right of a profile or artist */
+.a-edit { position: absolute !important; top: 14px; right: 14px; z-index: 2 !important; opacity: 0; transition: opacity .15s;
+  background: rgba(0,0,0,.45); color: #fff; border: 0; }
+.a-hero:hover .a-edit, .me-top:hover .a-edit, .a-edit:focus-visible { opacity: 1; }
+@media (hover: none) { .a-edit { opacity: 1; } }
+
+/* your playlists */
+.me-shelf { padding: 0 8px 24px; }
+.me-shelf .empty { padding: 0; text-align: left; }
+.me-h { margin: 0 0 12px; font-size: 18px; }
+.me-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 18px; }
+.me-shelf .empty { display: grid; gap: 10px; justify-items: start; }
+.me-shelf .empty p { margin: 0; }
+
+/* the windows for pictures and playlists */
+.pf-rows { display: grid; gap: 12px; margin-top: 14px; }
+.pf-row { display: flex; align-items: center; gap: 14px; padding: 12px; border-radius: 8px; background: var(--row); flex-wrap: wrap; }
+.pf-row .grow { min-width: 160px; }
+.pf-row b { display: block; }
+.pf-row p { margin: 2px 0 0; font-size: 13.5px; }
+.pf-prev { position: relative; display: grid; place-items: center; overflow: hidden; flex: 0 0 auto; background: var(--solid); color: var(--grey); }
+.pf-prev.pic { width: 64px; height: 64px; border-radius: 50%; }
+.pf-prev.banner { width: 120px; height: 48px; border-radius: 8px; }
+.pf-prev img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pf-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.pf-picks { display: grid; gap: 4px; max-height: 50vh; overflow: auto; }
+.pf-pick { display: grid !important; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 8px 6px; }
+.pf-pick small { font-size: 12.5px; }
+
+@media (max-width: 760px) {
+  .me-top, .a-hero.has-banner { flex-direction: column; align-items: flex-start; gap: 16px; padding: 18px; min-height: 0; }
+  .me-av.big { width: 130px; height: 130px; font-size: 52px; }
+}

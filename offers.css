@@ -1,0 +1,36 @@
+/* The card in the corner, the drop overlay (offers.js) and YouTube's check (tubewindow.js). */
+body > .offer { position: fixed; right: 22px; bottom: var(--corner); z-index: 39; width: min(380px, calc(100vw - 32px)); display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 12px 14px;
+         padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--solid); box-shadow: 0 12px 36px var(--shadow); }
+body > .offer[hidden], .offer-drop[hidden] { display: none; }
+body { --corner: 22px; }
+body:has(.player:not([hidden])) { --corner: 112px; }
+/* a note sits above the card, not on its buttons; a wide window has room for both */
+@media (max-width: 1640px) { :root:not(.phone) body:has(> .offer:not([hidden])) #toast { bottom: calc(var(--corner) + var(--offer-h, 130px) + 12px); } }
+.offer-words { display: grid; gap: 2px; min-width: 0; }
+.offer-words b { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.offer-words .grey { font-size: 13.5px; line-height: 1.4; }
+body > .offer > .round { align-self: start; }
+.offer-btns { grid-column: 1 / -1; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+
+.offer-drop { position: fixed; inset: 0; z-index: 44; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 78%, transparent); pointer-events: none; }
+.offer-drop > div { display: grid; justify-items: center; gap: 6px; padding: 44px 72px; border: 2px dashed var(--accent); border-radius: 22px; background: var(--solid); }
+.offer-drop svg { width: 34px; height: 34px; margin-bottom: 8px; color: var(--accent-text); }
+.offer-drop b { font-size: 22px; font-weight: 600; }
+
+.tube-card { display: flex; align-items: center; gap: 14px; margin-top: 18px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.tube-card[hidden] { display: none; }
+.tube-card > svg, .tube-now > svg { width: 20px; height: 20px; flex: none; }
+.tube-card .grow, .tube-now .grow { display: grid; gap: 2px; min-width: 0; }
+.tube-card b, .tube-now b { font-weight: 600; }
+.tube-card .grey, .tube-now .grey { font-size: 14px; line-height: 1.45; }
+.tube-card.good > svg, .tube-now.in > svg { color: var(--good); }
+.tube-card .btn { flex: none; }
+.tube-sheet { width: min(520px, calc(100vw - 32px)); max-width: none; }
+.tube-steps { list-style: none; counter-reset: n; margin: 6px 0 0; padding: 0; display: grid; gap: 16px; }
+.tube-steps li { counter-increment: n; display: grid; grid-template-columns: 28px minmax(0,1fr); gap: 2px 12px; }
+.tube-steps li::before { content: counter(n); grid-row: 1 / 3; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--row); font-size: 14px; font-weight: 600; }
+.tube-steps b { font-weight: 600; line-height: 28px; }
+.tube-steps .grey { grid-column: 2; font-size: 14px; line-height: 1.5; }
+.tube-now { display: flex; align-items: center; gap: 12px; margin-top: 18px; padding: 12px 14px; border-radius: 10px; background: var(--row); }
+.tube-now[hidden] { display: none; }
+@media (max-width: 620px) { .tube-card { flex-wrap: wrap; } .tube-card .btn.main { width: 100%; } }

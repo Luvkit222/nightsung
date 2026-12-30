@@ -1,0 +1,511 @@
+// Live sort: while music comes in, its covers go round until they're here, and then land in their folder (the Activity page).
+// It only shows what the app says has really happened, or the labelled demo. Three ways to see the same thing:
+//   tornado   the covers go round in a whirlwind; what's coming in hangs at the front, and drops out of the bottom into its folder
+//   hole      they circle a black hole; each one falls in, and its folder lights up
+//   simple    three plain lists: Found, Folders and Failed
+(function () {
+  "use strict";
+  const MD = window.MD, kit = MD && MD.kit;
+  const live = document.getElementById("live");
+  if (!kit || !kit.rows || !live || !MD.joined) return;
+  const { $, el, icon, put, plural, post, toast, lost, ask, copyText, keep, kept, served } = MD;
+  const calm = matchMedia("(prefers-reduced-motion: reduce)"), small = matchMedia("(max-width: 620px)");
+  const TAU = Math.PI * 2, SETTLED = { filed: 1, look: 1, owned: 1, held: 1 }, WAITING = { found: 1, busy: 1 };
+  const MODES = [["tornado", "Tornado"], ["hole", "Black hole"], ["simple", "Simple"]];
+  const mix = (a, b, t) => a + (b - a) * t, soft = t => t * t * (3 - 2 * t), out = t => 1 - Math.pow(1 - t, 3), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const run = () => (MD.state() && MD.state().queue || []).some(i => i.status === "downloading");
+
+  let mode = kept("live-mode", window.ON_PHONE ? "simple" : "tornado");
+  if (!MODES.some(m => m[0] === mode)) mode = "tornado";
+  const using = () => calm.matches ? "simple" : mode;      // the PC asks for less motion: the plain lists
+
+  // ==== What's going on ==================================================================================
+  let latest = null, fromApp = null, gotOne = false, demo = null, foldTimer = 0;
+  let shown = { run: null, states: new Map(), pics: new Map(), flying: new Map() };
+
+  function clear() {
+    clearTimeout(foldTimer);
+    latest = null; shown = { run: null, states: new Map(), pics: new Map(), flying: new Map() };
+    whirl.clear(); lists.clear();
+  }
+  function hide() { clear(); live.hidden = true; if (MD.sorting) MD.sorting(); }
+  function fold() {
+    const mine = shown.run;
+    if (calm.matches || document.hidden) return hide();
+    live.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-8px)" }], { duration: 250, easing: "ease-in" })
+      .finished.then(() => { if (shown.run === mine) hide(); }).catch(() => {});
+  }
+  const visible = () => !document.hidden && live.getClientRects().length > 0;
+
+  /** Show how things are now. `moving`: what has just changed may be seen changing. */
+  function draw(now, moving) {
+    clearTimeout(foldTimer);
+    if (shown.run !== now.run) { clear(); shown.run = now.run; }
+    const appears = live.hidden;
+    latest = now; live.hidden = false;
+    moving = moving && !calm.matches && visible();
+    if (appears && moving) live.animate([{ opacity: 0, transform: "translateY(-8px)" }, { opacity: 1, transform: "none" }], { duration: 250 });
+    const landed = [];
+    now.songs.forEach(s => {
+      const was = shown.states.get(s.id);
+      if (was !== s.state && SETTLED[s.state] && (was || moving)) landed.push(s);
+      if (s.state === "filed" && s.folder) shown.pics.set(s.folder, s);      // a folder wears the cover of what came in last
+      shown.states.set(s.id, s.state);
+    });
+    const simple = using() === "simple";
+    stage.dataset.mode = using();
+    whirl.box.hidden = simple; lists.box.hidden = !simple;
+    if (simple) { whirl.clear(); lists.draw(now); } else { lists.clear(); whirl.draw(now, landed, moving); }
+    trays(now);
+    const total = now.songs.filter(s => s.state !== "gone").length, left = now.songs.filter(s => WAITING[s.state]).length;
+    put($("liveLine"), now.done ? now.line : (now.run === "demo" ? "Demo: " : "") + (total ? total - left + " of " + plural(total, "song") + " sorted" : "Getting the list of songs…"));
+    if (now.done && !failedOf(now).length) foldTimer = setTimeout(fold, 8000);      // what failed stays until you've seen it
+    if (MD.sorting) MD.sorting();
+  }
+  const failedOf = now => now ? now.songs.filter(s => s.state === "look") : [];
+  function openFailed() { if (MD.failed) MD.failed.open(shown.run === "demo" ? { demo: failedOf(latest) } : { run: failedOf(latest), over: !!(fromApp && fromApp.done) }); }
+
+  /** A right-click on a song: where it is, and what can be done with it. */
+  function itemsOf(s) {
+    const mine = MD.songCalled(s.title, s.artist), more = MD.state() && MD.state().more, real = MD.state() && !String(s.id).startsWith("demo");
+    return [...(mine && MD.lib ? MD.lib.songItems(mine) : []),
+      real && s.folder && { icon: "folder", words: "Open the folder it's in", run: () => more ? ask("/api/more/song/folder", { file: s.folder }) : ask("/api/open-folder", {}) },
+      !mine && MD.youtube(s.title, s.artist),
+      { icon: "paste", words: "Copy its name", run: () => copyText((s.artist ? s.artist + " - " : "") + s.title) }];
+  }
+  const folderItems = f => shown.run === "demo" ? null : [{ icon: "folder", words: "Open this folder", run: () => MD.state() && MD.state().more ? ask("/api/more/song/folder", { file: f.id }) : ask("/api/open-folder", {}) },
+    { icon: "paste", words: "Copy its name", run: () => copyText(f.name) }];
+
+  // ==== Parts they share ====================================================================================
+  /** A cover. The made-up songs of the demo have painted ones. */
+  function art(cls) {
+    const a = el("span", "ls-art " + (cls || "")), pic = el("i");
+    let was = null;
+    a.append(icon("note"), pic);
+    return { box: a, set(s) {
+      const to = s ? s.paint || (u => u && "url(\"" + u + "\") center / cover")(MD.joined.picture(s)) || "" : "";
+      if (to !== was) { was = to; pic.style.background = to; }
+    } };
+  }
+  function folderCard(f) {
+    const c = { el: el("div", "ls-card"), art: art("mid"), num: el("em") }, words = el("span", "ls-words");
+    words.append(el("b", "", f.name), el("small", "", f.under));
+    c.el.append(c.art.box, words, c.num);
+    if (f.new) c.el.append(el("span", "newtag", "New"));
+    c.el.title = f.name + (f.under ? ", " + f.under : "");
+    MD.right(c.el, () => folderItems(f));
+    return c;
+  }
+  function bump(c) {
+    c.el.animate([{ transform: "none" }, { transform: "scale(1.05)" }, { transform: "none" }], { duration: 300, easing: "ease-out" });
+    c.num.animate([{ transform: "translateY(70%)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 240, easing: "ease-out" });
+  }
+  function failedCard() {
+    const c = { el: el("button", "ls-card fail"), art: { box: el("span", "ls-art mid") }, num: el("em") }, words = el("span", "ls-words"), title = el("b"), line = el("small");
+    c.el.type = "button"; c.art.box.append(icon("alert")); words.append(title, line); c.el.append(c.art.box, words, c.num);
+    c.el.addEventListener("click", openFailed);
+    c.set = n => { c.el.disabled = !n; put(title, "Failed"); put(line, n ? "See why" : "Nothing so far"); put(c.num, n ? String(n) : ""); };
+    return c;
+  }
+
+  // the songs you have already, and the ones that wait for your OK: one line each, under everything
+  const trayBox = el("div", "ls-trays"), tray = {};
+  [["owned", "check", "Already in your library"], ["held", "clock", "Waiting for your OK"]].forEach(([k, pic, words]) => {
+    const t = tray[k] = { el: el("p", "ls-tray"), n: el("b"), names: el("span", "grey") };
+    t.el.append(icon(pic), el("span", "", words), t.n, t.names); t.el.hidden = true; trayBox.append(t.el);
+  });
+  function trays(now) {
+    Object.entries(tray).forEach(([k, t]) => {
+      const s = now.songs.filter(x => x.state === k);
+      t.el.hidden = !s.length; put(t.n, String(s.length)); put(t.names, s.slice(-6).reverse().map(x => x.title).join(", ") + (s.length > 6 ? "…" : ""));
+    });
+  }
+
+  // ==== Simple: three lists ===================================================================================
+  const lists = (() => {
+    const box = el("div", "ls-lists"), MOST = 60;
+    const column = (title, cls) => {
+      const c = { box: el("section", cls), n: el("i"), ul: el("ul"), none: el("p", "grey") }, h = el("h4", "", title);
+      h.append(c.n); c.box.append(h, c.none, c.ul); box.append(c.box);
+      return c;
+    };
+    const found = column("Found", "ls-found"), folders = column("Folders", "ls-folders"), failed = column("Failed", "ls-failed");
+    const why = kit.btn("See what went wrong", openFailed); why.hidden = true; failed.box.append(why);
+    const songRow = () => {
+      const r = { li: el("li", "ls-row"), art: art("mid"), title: el("b"), by: el("small"), what: el("span", "grey ls-what"), bar: el("u") }, words = el("span", "ls-words");
+      words.append(r.title, r.by); r.li.append(r.art.box, words, r.what, r.bar);
+      MD.right(r.li, () => itemsOf(r.s));
+      return r;
+    };
+    const song = (r, s) => { r.s = s; r.art.set(s); put(r.title, s.title); put(r.by, s.artist || ""); r.li.title = s.title + (s.artist ? ", " + s.artist : ""); };
+    const drawFound = kit.rows(found.ul, songRow, (r, s) => {
+      song(r, s);
+      const on = s.state === "busy";
+      r.li.classList.toggle("busy", on);
+      put(r.what, on ? Math.round((s.p || 0) * 100) + "%" : ""); r.bar.style.transform = "scaleX(" + (on ? s.p || 0 : 0) + ")";
+    });
+    const drawFailed = kit.rows(failed.ul, songRow, (r, s) => { song(r, s); put(r.by, [s.artist, s.why].filter(Boolean).join(" · ")); r.li.title = s.why || ""; });
+    const drawFolders = kit.rows(folders.ul, f => { const c = folderCard(f), li = el("li"); li.append(c.el); return { li, c, n: 0 }; }, (r, f) => {
+      const more = r.n && f.count > r.n;
+      r.n = f.count; put(r.c.num, String(f.count)); r.c.art.set(shown.pics.get(f.id));
+      if (more && visible() && !calm.matches) bump(r.c);
+    });
+    return { box,
+      clear() { if (!found.ul.children.length && !folders.ul.children.length && !failed.ul.children.length) return; [drawFound, drawFailed, drawFolders].forEach(f => f([])); [found, folders, failed].forEach(c => c.ul.replaceChildren()); },
+      draw(now) {
+        const wait = now.songs.filter(s => s.state === "busy").concat(now.songs.filter(s => s.state === "found")), bad = failedOf(now);
+        put(found.n, wait.length ? String(wait.length) : ""); put(folders.n, now.folders.length ? String(now.folders.length) : ""); put(failed.n, bad.length ? String(bad.length) : "");
+        put(found.none, wait.length > MOST ? "And " + (wait.length - MOST) + " more after these" : wait.length ? "" : now.songs.length ? "All songs are sorted." : "Getting the list of songs…");
+        put(folders.none, now.folders.length ? "" : "They show up here as songs come in."); put(failed.none, bad.length ? "" : "Nothing so far.");
+        failed.box.classList.toggle("some", bad.length > 0); why.hidden = !bad.length;
+        drawFound(wait.slice(0, MOST)); drawFolders([...now.folders].reverse()); drawFailed(bad.slice(0, MOST));
+      },
+      step(moves) { if (!latest) return; latest.songs.forEach(s => { if (moves[s.id] != null) s.p = moves[s.id]; }); lists.draw(latest); } };
+  })();
+
+  // ==== The two that move =======================================================================================
+  // Every cover is an element of its own, put in its place on each frame. The wind and the light are painted on two sheets:
+  // one behind everything, and one between the covers at the back and the ones at the front.
+  const whirl = (() => {
+    const box = el("div", "ls-whirl"), sky = el("div", "ls-sky"), land = el("div", "ls-land"), more = el("p", "ls-more"), moreCards = el("p", "ls-card ls-rest");
+    const back = el("canvas"), front = el("canvas"), failed = failedCard();
+    back.className = "ls-back"; front.className = "ls-front"; moreCards.hidden = true;
+    sky.append(back, front, more); land.append(moreCards, failed.el); box.append(sky, land);
+    const tiles = new Map(), cards = new Map(), going = [];
+    let W = 0, H = 0, ALL = 0, dots = 0, raf = 0, last = 0, time = 0, spin = [0, 0], places = [0, 0], gulp = 0, wind = [], stars = [], clock = 0, waiting = 0;
+    const A = back.getContext("2d"), B = front.getContext("2d");
+    let ink = "241,241,239";
+
+    // ---- a tornado ------------------------------------------------------------------------------------
+    const tornado = {
+      rings: () => small.matches ? [[.42, 3], [.03, 5]] : [[.42, 6], [.02, 9]], turns: [.7, .42],      // the ones that are next hang lowest
+      axis(h) { return [W / 2 + Math.sin(time * .9 + h * 3.1) * W * .028 * (.3 + h), H * .2 + h * H * .72]; },
+      wide(h) { return Math.min(W * .4, 350) * (.05 + .95 * Math.pow(Math.max(0, 1 - h), 1.55)); },
+      at(h, angle, k = 1) { const [x, y] = this.axis(h), r = this.wide(h) * k; return [x + Math.cos(angle) * r, y + Math.sin(angle) * r * .22]; },
+      busy(j, n) { const [x, y] = this.axis(.8), gap = small.matches ? 104 : 158, off = j - (n - 1) / 2; return [x + off * gap + Math.sin(time * 1.3 + j * 2) * 9, y - Math.abs(off) * 10 + Math.sin(time * 1.9 + j * 1.7) * 5]; },
+      seed() { wind = Array.from({ length: small.matches ? 70 : 130 }, () => ({ h: Math.pow(Math.random(), .8), a: Math.random() * TAU, long: .5 + Math.random() * 1.5, k: .86 + Math.random() * .5, w: .7 + Math.random() * 1.7, v: .8 + Math.random() * .5 })); },
+      paint(dt) {
+        wind.forEach(p => {
+          p.a += dt * (1 + 2.8 * p.h) * p.v; p.h -= dt * .018; if (p.h < 0) p.h = 1;
+          // one line of wind, its part at the back on the one sheet and the part at the front on the other
+          const n = 9;
+          for (const [g, isFront] of [[A, false], [B, true]]) {
+            let open = false;
+            g.beginPath();
+            for (let i = 0; i <= n; i++) {
+              const a = p.a - p.long * (1 - i / n), on = Math.sin(a) >= 0 === isFront, [x, y] = this.at(p.h, a, p.k);
+              if (on && open) g.lineTo(x, y); else if (on) { g.moveTo(x, y); open = true; } else open = false;
+            }
+            g.lineWidth = p.w * (isFront ? 1.15 : .9); g.strokeStyle = "rgba(" + ink + "," + (isFront ? .2 : .11) * (.45 + .55 * p.h) + ")"; g.stroke();
+          }
+        });
+        const [tx, ty] = this.axis(1);                                         // dust where it touches down
+        for (let i = 0; i < 16; i++) { const a = time * (1.6 + i % 5 * .2) + i * 2.4, r = 14 + (i * 37 % 60) + Math.sin(time * 2 + i) * 6; B.beginPath(); B.arc(tx + Math.cos(a) * r, ty + Math.sin(a) * r * .22, 1.2 + i % 3 * .7, 0, TAU); B.fillStyle = "rgba(" + ink + ",.22)"; B.fill(); }
+      },
+      /** Out of the bottom, and over to its folder. */
+      filed(q, f, to) {
+        const [x, y] = this.axis(1);
+        if (q < .45) { const a = q / .45, e = a * a; return { x: mix(f.x, x, e) + Math.sin(a * 8) * (1 - a) * 42, y: mix(f.y, y, e), k: mix(f.k, .32, e), turn: Math.sin(a * 8) * 14 }; }
+        const b = (q - .45) / .55; return { x: mix(x, to.x, out(b)), y: mix(y, to.y, soft(b)) - Math.sin(Math.PI * b) * 40, k: mix(.32, to.k, b) };
+      }
+    };
+
+    // ---- a black hole ------------------------------------------------------------------------------------
+    const TILT = -.24;
+    const hole = {
+      rings: () => small.matches ? [[.72, 3], [1, 5]] : [[.72, 6], [1, 8]], turns: [.34, .2],
+      r: () => Math.min(H * .17, W * .12),
+      mid: () => [W / 2, H * .44],
+      wide: k => Math.min(W * .42, 400) * k,
+      at(k, angle, flat = .34) { const [cx, cy] = this.mid(), r = this.wide(k), x = Math.cos(angle) * r, y = Math.sin(angle) * r * flat; return [cx + x * Math.cos(TILT) - y * Math.sin(TILT), cy + x * Math.sin(TILT) + y * Math.cos(TILT)]; },
+      busy(j, n) { const [cx, cy] = this.mid(), gap = small.matches ? 104 : 158, off = j - (n - 1) / 2; return [cx + off * gap + Math.sin(time * .9 + j * 2) * 8, cy + H * .29 - off * 16 + Math.sin(time * 1.5 + j * 1.7) * 5]; },
+      seed() {
+        wind = Array.from({ length: small.matches ? 90 : 170 }, () => { const k = Math.pow(Math.random(), 1.35); return { k, a: Math.random() * TAU, long: .35 + Math.random() * 1.1, w: .7 + Math.random() * 2, v: .8 + Math.random() * .4 }; });
+        stars = Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random(), r: Math.random() * 1.1 + .3, a: Math.random() * TAU }));
+      },
+      paint(dt) {
+        const [cx, cy] = this.mid(), r = this.r(), size = Math.max(W, H);
+        const bg = A.createRadialGradient(cx, cy, r * .5, cx, cy, size * .62);
+        bg.addColorStop(0, "#2B190F"); bg.addColorStop(.4, "#140D0D"); bg.addColorStop(1, "#070708"); A.fillStyle = bg; A.fillRect(0, 0, W, H);
+        stars.forEach(s => { A.beginPath(); A.arc(s.x * W, s.y * H, s.r, 0, TAU); A.fillStyle = "rgba(255,244,228," + (.25 + .2 * Math.sin(time * .9 + s.a)) + ")"; A.fill(); });
+        const glow = A.createRadialGradient(cx, cy, r * .9, cx, cy, r * (2.3 + gulp * .8));
+        glow.addColorStop(0, "rgba(255,138,43," + (.55 + gulp * .4) + ")"); glow.addColorStop(1, "rgba(255,138,43,0)"); A.fillStyle = glow; A.fillRect(0, 0, W, H);
+        // the hole itself lies between the two halves of the light around it
+        B.beginPath(); B.arc(cx, cy, r, 0, TAU); B.fillStyle = "#050506"; B.fill();
+        B.beginPath(); B.arc(cx, cy, r * (1.03 + gulp * .05), 0, TAU); B.lineWidth = r * (.085 + gulp * .09); const rim = B.createLinearGradient(cx - r, cy - r * .4, cx + r, cy + r * .4);
+        rim.addColorStop(0, "#FFC070"); rim.addColorStop(.42, "#FFF8EA"); rim.addColorStop(1, "#FF9A45"); B.strokeStyle = rim; B.stroke();
+        wind.forEach(p => {
+          p.a += dt * p.v * (2.1 - 1.5 * p.k); p.k -= dt * .02; if (p.k < 0) p.k = 1;
+          const far = mix(1.35, 3.5, p.k) * r, n = 10, heat = 1 - p.k, c = [255, Math.round(mix(110, 244, heat * heat)), Math.round(mix(28, 222, heat * heat * heat))];
+          for (const [g, isFront] of [[A, false], [B, true]]) {
+            let open = false;
+            g.beginPath();
+            for (let i = 0; i <= n; i++) {
+              const a = p.a - p.long * (1 - i / n), on = Math.sin(a) >= 0 === isFront, x = Math.cos(a) * far, y = Math.sin(a) * far * .25;
+              const X = cx + x * Math.cos(TILT) - y * Math.sin(TILT), Y = cy + x * Math.sin(TILT) + y * Math.cos(TILT);
+              if (on && open) g.lineTo(X, Y); else if (on) { g.moveTo(X, Y); open = true; } else open = false;
+            }
+            const side = .72 - .28 * Math.cos(p.a);                         // what comes towards you is brighter
+            g.lineWidth = p.w; g.strokeStyle = "rgba(" + c + "," + (.1 + .5 * heat) * side * (1 + gulp * .5) + ")"; g.stroke();
+          }
+        });
+        going.forEach(t => {                                                  // what went in: a light that runs to its folder
+          if (t.go.kind !== "filed" || t.go.q < .68 || !t.go.to) return;
+          const b = soft(clamp((t.go.q - .68) / .32, 0, 1)), a = Math.max(0, b - .28), px = q => [mix(cx, t.go.to.x, q), mix(cy, t.go.to.y, q)], [x1, y1] = px(a), [x2, y2] = px(b);
+          const g = B.createLinearGradient(x1, y1, x2, y2); g.addColorStop(0, "rgba(255,190,110,0)"); g.addColorStop(1, "rgba(255,240,214,.95)");
+          B.beginPath(); B.moveTo(x1, y1); B.lineTo(x2, y2); B.lineCap = "round"; B.lineWidth = 3.5; B.strokeStyle = g; B.stroke(); B.lineCap = "butt";
+        });
+      },
+      /** Round and in, stretched on the way. */
+      filed(q, f) {
+        const a = clamp(q / .7, 0, 1), [cx, cy] = this.mid();
+        if (f.r == null) { const dx = f.x - cx, dy = f.y - cy; f.angle = Math.atan2((-dx * Math.sin(TILT) + dy * Math.cos(TILT)) / .5, dx * Math.cos(TILT) + dy * Math.sin(TILT)); f.r = Math.hypot((dx * Math.cos(TILT) + dy * Math.sin(TILT)), (-dx * Math.sin(TILT) + dy * Math.cos(TILT)) / .5); }
+        const turn = f.angle + a * a * 6.6, r = f.r * Math.pow(1 - a, 1.15), x = Math.cos(turn) * r, y = Math.sin(turn) * r * .5;
+        if (a > .96 && !f.in) { f.in = true; gulp = 1; }
+        return { x: cx + x * Math.cos(TILT) - y * Math.sin(TILT), y: cy + x * Math.sin(TILT) + y * Math.cos(TILT), k: mix(f.k, .1, a), turn: turn * 57.3 + 90, long: 1 + 1.5 * a * a, o: a >= 1 ? 0 : 1 - Math.max(0, a - .8) * 3, behind: Math.sin(turn) < 0 && a > .3 };
+      }
+    };
+    const scene = () => using() === "hole" ? hole : tornado;
+
+    // ---- the covers ----------------------------------------------------------------------------------------
+    function tile(s) {
+      const t = { s, el: el("div", "ls-tile"), art: art("large"), title: el("b"), by: el("small"), bar: el("u"), x: W / 2, y: -40, k: .3, o: 0, w: 0, z: 0, angle: 0, ring: -1, slot: 0, h: 0 }, words = el("span", "ls-words");
+      words.append(t.title, t.by); t.words = words; t.art.box.append(t.bar); t.el.append(t.art.box, words);
+      MD.right(t.el, () => itemsOf(t.s));
+      box.append(t.el);
+      return t;
+    }
+    function dress(t) {
+      const s = t.s;
+      t.art.set(s); put(t.title, s.title); put(t.by, s.artist || ""); t.el.title = s.title + (s.artist ? ", " + s.artist : "");
+      t.el.classList.toggle("busy", s.state === "busy"); t.bar.style.transform = "scaleX(" + (s.state === "busy" ? s.p || 0 : 0) + ")";
+    }
+    /** The middle of something on the page, in this box. */
+    function spot(node, k) {
+      if (!node || !node.isConnected || !node.getClientRects().length) return null;
+      const r = node.getBoundingClientRect(), b = box.getBoundingClientRect();
+      return { x: r.left + r.width / 2 - b.left, y: r.top + r.height / 2 - b.top, k: k || r.width / SIZE() };
+    }
+    const SIZE = () => small.matches ? 48 : 64;
+
+    function place(t, dt) {
+      const sc = scene(), ease = 1 - Math.exp(-dt * 4.2);
+      if (t.go) {
+        const g = t.go, q = g.q = clamp((time - g.at) / g.long, 0, 1);
+        g.to = g.where() || g.to || { x: W / 2, y: H, k: .4 };
+        const e = soft(q), p = g.kind === "filed" ? sc.filed(q, g.from, g.to)
+          : { x: mix(g.from.x, g.to.x, e), y: mix(g.from.y, g.to.y, e) - Math.sin(Math.PI * q) * (g.kind === "look" ? 110 : 60), k: mix(g.from.k, g.to.k, e), turn: g.kind === "look" ? e * 360 : 0 };
+        t.x = p.x; t.y = p.y; t.k = p.k;
+        const long = p.long || 1;
+        t.el.style.transform = "translate(" + t.x.toFixed(1) + "px," + t.y.toFixed(1) + "px) translate(-50%,-50%) rotate(" + (p.turn || 0).toFixed(1) + "deg) scale(" + (t.k * long).toFixed(3) + "," + (t.k / Math.sqrt(long)).toFixed(3) + ")";
+        t.el.style.opacity = p.o == null ? 1 : p.o; t.el.style.zIndex = p.behind ? 30 : 140; t.words.style.opacity = 0;
+        if (q >= 1) { t.el.remove(); going.splice(going.indexOf(t), 1); g.done(); }
+        return;
+      }
+      let x, y, k, o, z, words;
+      if (t.s.state === "busy") {
+        [x, y] = sc.busy(t.slot, t.of); k = 1.14; o = 1; z = 110 + t.slot; words = 1;
+      } else {
+        const want = spin[t.ring] + t.slot / t.of * TAU;
+        let by = (want - t.angle) % TAU; if (by > Math.PI) by -= TAU; if (by < -Math.PI) by += TAU;
+        t.angle += by * ease;
+        const near = (Math.sin(t.angle) + 1) / 2;
+        [x, y] = sc.at(t.h, t.angle); k = mix(.52, 1, near) * (t.ring ? 1 : .92); o = mix(.42, 1, near); z = near > .5 ? 60 + Math.round(near * 40) : 5 + Math.round(near * 40); words = clamp((near - .6) / .25, 0, 1);
+        if (words) for (const n of tiles.values()) if (n !== t && n.z > z && Math.abs(n.x - x) < SIZE() * 1.9 && n.y - y > -SIZE() * .6 && n.y - y < SIZE() * 1.9) { words = 0; break; }      // its words would be under another cover
+      }
+      const go = t.fresh ? 1 : ease * 1.4;
+      if (t.fresh) { t.fresh = false; t.k = .2; t.o = 0; }
+      t.x = mix(t.x, x, Math.min(1, go)); t.y = mix(t.y, y, Math.min(1, go)); t.k = mix(t.k, k, ease); t.o = mix(t.o, o, ease); t.w = mix(t.w, words, Math.min(1, ease * 1.6)); t.z = z;
+      t.el.style.transform = "translate(" + t.x.toFixed(1) + "px," + t.y.toFixed(1) + "px) translate(-50%,-50%) scale(" + t.k.toFixed(3) + ")";
+      t.el.style.opacity = t.o.toFixed(3); t.el.style.zIndex = z; t.words.style.opacity = (t.w * t.o).toFixed(2);
+    }
+    function send(t, kind, where, long, done) {
+      t.go = { kind, where, long, done, at: time, q: 0, from: { x: t.x, y: t.y, k: t.k } };
+      t.el.classList.remove("busy"); going.push(t);
+    }
+
+    // ---- each frame -----------------------------------------------------------------------------------------
+    function measure() {
+      const w = sky.clientWidth, h = sky.clientHeight, all = box.clientHeight, d = Math.min(2, devicePixelRatio || 1);
+      if (!w || !h) return false;
+      if (w === W && h === H && all === ALL && d === dots) return true;
+      W = w; H = h; ALL = all; dots = d;
+      [[back, A, h], [front, B, all]].forEach(([c, g, high]) => { c.width = Math.round(w * d); c.height = Math.round(high * d); c.style.height = high + "px"; g.setTransform(d, 0, 0, d, 0, 0); });      // the light goes on down to the folders
+      return true;
+    }
+    function frame(now) {
+      raf = 0;
+      if (!visible() || box.hidden || !measure()) { settle(); return; }
+      const dt = clamp((now - last) / 1000, 0, .05); last = now; time += dt;
+      gulp = Math.max(0, gulp - dt * 2);
+      scene().turns.forEach((v, i) => { spin[i] += dt * v; });
+      A.clearRect(0, 0, W, H); B.clearRect(0, 0, W, ALL);
+      scene().paint(dt);
+      tiles.forEach(t => place(t, dt)); [...going].forEach(t => place(t, dt));
+      raf = requestAnimationFrame(frame);
+    }
+    function wake() { if (!raf && !box.hidden && visible()) { last = performance.now(); raf = requestAnimationFrame(frame); } }
+    /** Nobody is looking: what's in the air has landed. */
+    function settle() { going.splice(0).forEach(t => { t.el.remove(); t.go.done(true); }); }
+
+    let seeded = "";
+    function theme() {
+      const c = getComputedStyle(live).color.match(/\d+/g); if (c) ink = c.slice(0, 3).join(",");
+      if (seeded !== using()) { seeded = using(); scene().seed(); }
+    }
+    const count = (id, by) => shown.flying.set(id, Math.max(0, (shown.flying.get(id) || 0) + by));
+    function counts() {
+      if (!latest) return;
+      latest.folders.forEach(f => { const c = cards.get(f.id); if (c) put(c.num, String(Math.max(0, f.count - (shown.flying.get(f.id) || 0)))); });
+      failed.set(Math.max(0, failedOf(latest).length - (shown.flying.get("failed") || 0)));
+    }
+    return { box, wake,
+      clear() { cancelAnimationFrame(raf); raf = 0; places = [0, 0]; tiles.forEach(t => t.el.remove()); tiles.clear(); going.splice(0).forEach(t => t.el.remove()); cards.forEach(c => c.el.remove()); cards.clear(); moreCards.hidden = true; failed.set(0); put(more, ""); },
+      draw(now, landed, moving) {
+        theme(); if (!measure()) moving = false;
+        // the folders: as many as fit, the ones that were used last
+        const room = Math.max(1, Math.floor((land.clientWidth || 700) / (small.matches ? 160 : 196)) - (small.matches ? 0 : 1));
+        now.folders.forEach(f => {
+          let c = cards.get(f.id);
+          if (!c) { c = folderCard(f); c.used = 0; cards.set(f.id, c); land.insertBefore(c.el, moreCards); if (!moving) c.art.set(shown.pics.get(f.id)); if (moving) c.el.animate([{ opacity: 0, transform: "scale(.7)" }, { opacity: 1, transform: "none" }], { duration: 300, easing: "cubic-bezier(.2,.9,.2,1)" }); }
+          if (c.was !== f.count) { c.was = f.count; c.used = ++clock; }
+        });
+        const order = [...cards.entries()].sort((a, b) => b[1].used - a[1].used);
+        order.forEach(([, c], i) => { c.el.hidden = i >= room; });
+        moreCards.hidden = now.folders.length <= room; put(moreCards, "+ " + plural(now.folders.length - room, "more folder", "more folders"));
+        // the songs that are there now
+        landed.forEach(s => {
+          const t = tiles.get(s.id), c = cards.get(s.folder);
+          tiles.delete(s.id);
+          const wear = () => { if (c) c.art.set(shown.pics.get(s.folder) || s); };
+          if (!t || !moving) { if (t) t.el.remove(); wear(); return; }
+          t.s = s;
+          if (s.state === "filed") {
+            count(s.folder, 1);
+            send(t, "filed", () => spot(c && !c.el.hidden ? c.art.box : moreCards), using() === "hole" ? 1.25 : 1.05, quiet => { count(s.folder, -1); wear(); counts(); if (!quiet && c) { bump(c); if (using() === "hole") c.el.animate([{ boxShadow: "0 0 0 1px rgba(255,176,90,.9), 0 0 26px rgba(255,150,60,.75)" }, { boxShadow: "0 0 0 1px rgba(255,176,90,0), 0 0 26px rgba(255,150,60,0)" }], { duration: 900 }); } });
+          } else if (s.state === "look") {
+            count("failed", 1);
+            send(t, "look", () => spot(failed.art.box, .5), .95, quiet => { count("failed", -1); counts(); if (!quiet) { bump(failed); failed.art.box.animate([0, -14, 12, -8, 5, 0].map(d => ({ transform: "rotate(" + d + "deg)" })), { duration: 420 }); } });
+          } else send(t, s.state, () => spot(tray[s.state] && tray[s.state].el, .3), .8, () => {});
+        });
+        // the ones still to come
+        const busy = now.songs.filter(s => s.state === "busy").slice(0, small.matches ? 3 : 5), rings = scene().rings(), cap = rings.reduce((n, r) => n + r[1], 0);
+        const rest = now.songs.filter(s => s.state === "found"), wait = rest.slice(0, cap), show = new Set([...busy, ...wait].map(s => s.id));
+        tiles.forEach((t, id) => { if (!show.has(id)) { t.el.remove(); tiles.delete(id); } });
+        const fill = s => { let t = tiles.get(s.id); if (!t) { t = tile(s); t.angle = Math.random() * TAU; t.fresh = true; if (W) [t.x, t.y] = scene().at(using() === "hole" ? 1.7 : -.12, t.angle); tiles.set(s.id, t); } t.s = s; dress(t); return t; };
+        busy.forEach((s, j) => { const t = fill(s); t.ring = -1; t.slot = j; t.of = busy.length; });
+        // the ones on their way each keep their place; one that moves up takes a place that has come free
+        let at = 0;
+        rings.forEach(([h, n], ring) => {
+          const here = wait.slice(at, at + n).map(fill), taken = new Set();
+          at += n;
+          places[ring] = clamp(Math.max(places[ring], here.length), 3, n);
+          here.forEach(t => { if (t.ring === ring && t.slot < places[ring] && !taken.has(t.slot)) taken.add(t.slot); else t.ring = -1; });
+          here.forEach(t => { if (t.ring < 0) { t.ring = ring; t.slot = 0; while (taken.has(t.slot)) t.slot++; taken.add(t.slot); } t.h = h; t.of = places[ring]; });
+        });
+        waiting = rest.length - wait.length;
+        put(more, waiting > 0 ? "+ " + waiting + " more on their way" : "");
+        counts(); wake();
+      },
+      step(moves) { tiles.forEach((t, id) => { if (moves[id] != null) { t.s.p = moves[id]; dress(t); } }); } };
+  })();
+
+  // ==== The page =====================================================================================================
+  const stage = el("div", "ls");
+  stage.append(whirl.box, lists.box, trayBox);
+  live.append(stage);
+  const picker = el("div", "tabs ls-modes");
+  picker.setAttribute("role", "group"); picker.setAttribute("aria-label", "How Live sort looks");
+  MODES.forEach(([id, words]) => {
+    const b = el("button", "", words); b.type = "button"; b.dataset.mode = id; b.setAttribute("aria-pressed", id === mode);
+    b.addEventListener("click", () => {
+      mode = id; keep("live-mode", id);
+      picker.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x.dataset.mode === id));
+      if (calm.matches && id !== "simple") toast("Your PC asks for less movement, so this stays with the plain lists.");
+      if (latest) { const now = latest, was = shown.run; whirl.clear(); lists.clear(); shown.flying.clear(); shown.run = was; draw(now, false); }
+    });
+    picker.append(b);
+  });
+  $("demoBtn").before(picker);
+  document.addEventListener("md-page", () => whirl.wake());
+  document.addEventListener("visibilitychange", () => whirl.wake());
+  calm.addEventListener("change", () => { if (latest) draw(latest, false); });
+  new ResizeObserver(() => { if (latest && !whirl.box.hidden) whirl.draw(latest, [], false); }).observe(stage);
+
+  // ==== From the app ====================================================================================================
+  const on = () => $("liveSort").checked;
+  function take(now) {
+    const first = !gotOne;
+    gotOne = true; fromApp = now;
+    if (!on() || first && now.done) return;
+    if (demo) stopDemo();
+    draw(now, !first);
+    drawDemo();
+  }
+  function step(moves) { if (demo || !on() || !latest) return; (using() === "simple" ? lists : whirl).step(moves); }
+  function switched() {
+    if (!on()) { stopDemo(); hide(); }
+    else if (fromApp && !fromApp.done) draw(fromApp, false);
+    picker.hidden = !on();
+    drawDemo();
+  }
+  $("liveSort").addEventListener("change", () => {
+    switched();
+    if (served) post("/api/live-sort", { on: on() }).then(r => { if (!r.ok) toast(r.message); }).catch(lost);
+  });
+
+  // ==== The demo: made-up songs ============================================================================================
+  const PAINT = {
+    "Paper Skies": "radial-gradient(circle at 70% 32%, #FFE9C7 0 15%, transparent 16%), linear-gradient(165deg, #274690 0 48%, #F4A259 49% 74%, #C8553D 75%)",
+    "Low Tide EP": "repeating-radial-gradient(circle at 50% 108%, #0B3C49 0 9%, #1B7F8C 10% 18%), #0B3C49",
+    "Slow Morning": "radial-gradient(circle at 50% 78%, #FFF1C9 0 24%, transparent 25%), linear-gradient(#F7B2A6, #FBD8A6)",
+    "Night Signal": "radial-gradient(circle at 28% 30%, #F1F1EF 0 5%, transparent 6%), conic-gradient(from 200deg at 28% 30%, #2B1B4D, #7A3FF2 34%, #2B1B4D 60%)",
+    "Window Seat": "linear-gradient(90deg, transparent 46%, #1D2B24 46% 54%, transparent 54%), linear-gradient(transparent 46%, #1D2B24 46% 54%, transparent 54%), linear-gradient(#8FD3B6, #E9F5C4)" };
+  const DEMO = [["First Light", 0], ["Harbour Glass", 1], ["Paper Skies", 0], ["Slow Morning", 2], ["Kite Weather", 0], ["Undertow", 1], ["Static Garden", 3, "look"], ["Northbound", 0], ["Night Signal", 3], ["Salt Air", 1],
+    ["Old Favourite", 2, "owned"], ["Window Seat", 4], ["Low Tide", 1], ["Last Bus Home", 0], ["Radio Moon", 3], ["Second Cup", 2], ["Rope and Anchor", 1], ["Ghost Frequency", 3, "look"], ["Rain on Glass", 4], ["Cloud Atlas Blues", 0]];
+  const OF = [["Paper Skies", "Nova Hale", "Nova Hale, Albums", true], ["Low Tide EP", "Mira Sol", "Mira Sol, EPs", false], ["Slow Morning", "The Lantern Club", "The Lantern Club, Singles", true], ["Night Signal", "Juno Static", "Juno Static, Albums", true], ["Window Seat", "Nova Hale", "Nova Hale, Singles", false]];
+  function startDemo() {
+    const now = { run: "demo", done: false, line: "", folders: [], songs: DEMO.map(([title, r], i) => ({ id: "demo" + i, title, artist: OF[r][1], state: "found", p: 0, folder: "", why: "", album: OF[r][0], by: OF[r][1], type: OF[r][2].split(", ")[1], paint: PAINT[OF[r][0]] })) };
+    const timers = [], at = (ms, f) => timers.push(setTimeout(f, ms)), again = () => draw(now, true), EACH = 820, LONG = 2300;
+    hide();
+    demo = { timers };
+    again();
+    DEMO.forEach(([, r, where], i) => {
+      const s = now.songs[i], start = 1500 + i * EACH;
+      at(start, () => { s.state = "busy"; s.p = .06; again(); });
+      for (let k = 1; k < 6; k++) at(start + LONG * k / 6, () => { s.p = k / 6; (using() === "simple" ? lists : whirl).step({ [s.id]: s.p }); });
+      at(start + LONG, () => {
+        if (where === "look") { s.state = "look"; s.why = i < 10 ? "It couldn't be found on YouTube." : "The site didn't answer."; }
+        else if (where === "owned") s.state = "owned";
+        else {
+          let f = now.folders.find(x => x.id === OF[r][0]);
+          if (!f) now.folders.push(f = { id: OF[r][0], name: OF[r][0], under: OF[r][2], new: OF[r][3], count: 0 });
+          f.count++; s.state = "filed"; s.folder = f.id;
+        }
+        again();
+      });
+    });
+    at(1500 + (DEMO.length - 1) * EACH + LONG + 1500, () => {
+      const n = k => now.songs.filter(s => s.state === k).length;
+      now.done = true;
+      now.line = n("filed") + " songs filed into " + now.folders.length + " folders. " + n("look") + " failed. " + n("owned") + " already in your library. (Demo: nothing was downloaded.)";
+      again();
+      demo = null; drawDemo();
+    });
+    drawDemo();
+    live.scrollIntoView({ block: "nearest", behavior: calm.matches ? "auto" : "smooth" });
+  }
+  function stopDemo() { if (demo) demo.timers.forEach(clearTimeout); demo = null; drawDemo(); }
+  function drawDemo() {
+    const b = $("demoBtn");
+    b.hidden = !on(); b.disabled = !!demo || run();
+    put(b.lastElementChild, demo ? "Playing…" : "Watch a demo");
+    b.title = run() ? "You can watch it when nothing is downloading." : "Made-up songs, so nothing is downloaded.";
+  }
+  $("demoBtn").addEventListener("click", startDemo);
+
+  MD.live = { take, step, switched, drawDemo, lost: () => { gotOne = false; }, hide: () => { stopDemo(); hide(); }, over: () => !demo && shown.run !== null && (shown.run === "demo" || !!(fromApp && fromApp.done)) };
+  picker.hidden = !on();
+  if (MD.lastLive && MD.lastLive()) take(MD.lastLive());
+  drawDemo();
+})();

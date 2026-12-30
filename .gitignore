@@ -1,0 +1,29 @@
+# Your own data (library info, settings, play counts, caches): never saved in git
+*.json
+*.json.bak
+*.json.bad*
+*.log
+*.img
+found_covers/
+soundcloud_got.txt
+.running.json
+*.tmp
+update_test_from.txt
+__pycache__/
+
+# Downloaded helper libraries and build output (re-created when needed)
+listen_engine/
+target/
+desktop/target/
+desktop/gen/
+.update/
+installer/out/
+/Nightsung.exe
+installer/stage/
+
+# Keep the Rust/Tauri config files that end in .json
+!desktop/tauri.conf.json
+!desktop/capabilities/*.json
+
+# Pictures you chose for your profile and artists
+pictures/

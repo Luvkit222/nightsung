@@ -1,0 +1,17 @@
+/* The "From SoundCloud" card on the Download page (scdl.js). */
+.scdl-card .scdl-link { display: block; width: 100%; min-height: 46px; margin-top: 4px; }
+.scdl-card .says:empty { display: none; }
+.scdl-kinds { flex-wrap: wrap; row-gap: 8px; }
+.scdl-kinds legend { float: none; width: 100%; margin: 0 0 2px; }
+.scdl-kinds span { padding: 0 16px; }
+.scdl-card .scdl-opt { margin: 6px 0; align-items: center; }
+.scdl-card .scdl-opt > .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.scdl-card .scdl-opt small { font-size: 13px; line-height: 1.35; }
+.scdl-card .scdl-opt[hidden] { display: none; }
+.scdl-card > .btn.big { margin-top: 12px; }
+.scdl-card .scdl-prog { margin-top: 14px; }
+.scdl-card .scdl-prog .grow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* its line in Settings, under the spotDL one */
+.scdl-engine { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--edge); }
+.scdl-engine[hidden], .scdl-engine + .says:empty { display: none; }

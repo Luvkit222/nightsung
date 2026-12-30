@@ -1,0 +1,99 @@
+/* The Home page, liked songs, finding a song by its words, the player's listening button, and the
+   panels for music that comes by itself, taking it with you, space and quality. */
+
+/* ---- Home ---- */
+/* the library folder and the download engine live in Settings, not under Home */
+body[data-page="home"] main > .left { display: none; }
+.home .head h2 { font-size: 28px; line-height: 1.2; }
+.home-in { display: grid; gap: 32px; margin-top: 16px; }
+.h-quick { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 10px; }
+.h-tile { display: flex; align-items: center; gap: 12px; min-width: 0; height: 56px; padding: 0 14px 0 0; border: 0; border-radius: 6px;
+          background: var(--row); color: var(--text); font: 500 14px/1.3 var(--font); text-align: left; cursor: pointer; overflow: hidden;
+          transition: background-color 120ms; }
+.h-tile:hover { background: var(--lift); }
+.h-tile .art { width: 56px; height: 56px; flex: none; border-radius: 0; }
+.h-tile b { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.h-shelf h3 { margin: 0; font-size: 18px; }
+.h-shelf .h-top { display: flex; align-items: flex-end; gap: 10px; margin-bottom: 10px; }
+.h-shelf .h-top p { margin: 2px 0 0; font-size: 14px; }
+.h-shelf .h-top .btn { flex: none; }
+.h-empty { margin: 6px 0 0; }
+.h-row { display: grid; grid-auto-flow: column; grid-auto-columns: 172px; gap: 12px; overflow-x: auto; padding: 0 0 10px; margin: 0 -10px;
+         scroll-snap-type: x proximity; }
+:root:not(.phone) .h-row:not(:hover):not(:focus-within)::-webkit-scrollbar-thumb { background: transparent; }
+.phone .h-row { scrollbar-width: none; }
+.h-card { position: relative; display: grid; align-content: start; gap: 8px; min-width: 0; padding: 10px; border-radius: 10px; cursor: pointer;
+          scroll-snap-align: start; transition: background-color 200ms; outline-offset: 2px; }
+.h-card:hover, .h-card:focus-visible { background: var(--row); }
+.h-card .art { width: 100%; aspect-ratio: 1; border-radius: 6px; }
+.h-card .art > svg { width: 34%; height: 34%; opacity: .55; }
+.h-card.round .art { border-radius: 50%; }
+.h-card.round .h-words { text-align: center; }
+.h-words { display: grid; gap: 2px; min-width: 0; }
+.h-words b, .h-words span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.h-words b { font-size: 15px; }
+.h-words span { font-size: 13.5px; }
+.h-play { position: absolute; right: 18px; top: calc(172px - 20px - 52px); width: 44px; height: 44px; border: 0; border-radius: 50%; padding: 0;
+          display: grid; place-items: center; background: var(--accent); color: var(--on-accent); cursor: pointer;
+          opacity: 0; transition: opacity 120ms; }
+.h-card:hover .h-play, .h-card:focus-within .h-play { opacity: 1; }
+.h-play svg { fill: currentColor; }
+.h-rel { background: var(--row); }
+.h-rel > svg { opacity: .8 !important; color: var(--accent-text); }
+
+/* ---- liked songs and the player's buttons ---- */
+.round-btn.like.on { color: var(--accent-text); }
+.round-btn.like.on svg { fill: currentColor; }
+.listen-btn[aria-pressed="true"] { color: var(--accent-text); background: var(--tint); }
+#libLiked[aria-pressed="true"] svg { fill: currentColor; }
+
+/* ---- finding a song by its words ---- */
+.h-found li { cursor: pointer; }
+.h-found .grow { display: grid; gap: 2px; min-width: 0; }
+.h-found .art { width: 46px; height: 46px; flex: none; }
+.h-line { display: block; color: var(--text); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.h-line::before { content: "“"; } .h-line::after { content: "”"; }
+
+/* ---- music that comes by itself ---- */
+.comes .row-add { display: flex; gap: 8px; align-items: end; margin-top: 12px; }
+.comes .row-add .field { flex: 1; margin: 0; }
+.comes .tick { margin-top: 10px; }
+.follows { margin-top: 10px; }
+.follows li { display: flex; align-items: center; gap: 12px; }
+.follows li .grow { display: grid; gap: 2px; min-width: 0; }
+.follows li .grow span { font-size: 13.5px; }
+.comes > .btn { margin-top: 8px; }
+.comes .set:first-of-type { margin-top: 10px; }
+.warn-text { color: var(--warn-text); }
+
+/* ---- space ---- */
+.space-top .big { font-size: 24px; }
+.disk { display: flex; height: 8px; border-radius: 99px; background: var(--row); border: 1px solid var(--edge); overflow: hidden; margin: 12px 0 6px; }
+.disk i { display: block; height: 100%; }
+.disk .mine, .key .k-mine { background: var(--accent); }
+.disk .other, .key .k-other { background: var(--grey); opacity: .45; }
+.key { display: flex; align-items: center; gap: 6px; font-size: 13.5px; margin: 0; }
+.key .k-dot { flex: none; width: 12px; height: 12px; border-radius: 4px; }
+.key .k-other { margin-left: 12px; }
+.space-list { display: grid; gap: 6px; margin-top: 8px; }
+.space-list li { display: grid; grid-template-columns: minmax(0, 1fr) 30% auto; align-items: center; gap: 10px; font-size: 14px; }
+.space-list li .grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.space-list li.link { cursor: pointer; }
+.space-list li.link:hover .grow { text-decoration: underline; }
+.space-bar { height: 4px; border-radius: 99px; background: var(--tint); overflow: hidden; }
+.space-bar i { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
+
+@media (max-width: 700px) {
+  .h-row { grid-auto-columns: 140px; }
+  .h-play { top: calc(140px - 20px - 52px); }
+  .h-quick { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .h-tile { height: 56px; font-size: 13px; gap: 8px; }
+  .h-tile .art { width: 56px; height: 56px; }
+  .home .head h2 { font-size: 24px; }
+  .comes .row-add { flex-direction: column; align-items: stretch; }
+  .space-list li { grid-template-columns: minmax(0, 1fr) 25% auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .h-play, .h-tile, .h-card { transition: none; }
+}
+.home, .home-in > *, .h-shelf, .h-row { min-width: 0; }

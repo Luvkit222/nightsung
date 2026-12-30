@@ -1,0 +1,30 @@
+/* The window with the songs that failed (failed.js). */
+.fail-sheet { width: min(760px, calc(100vw - 32px)); }
+.fail-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; }
+.fail-bar:has(.fail-kinds[hidden]):has(.fail-which[hidden]) { display: none; }
+.fail-bar .tabs[hidden] { display: none; }
+.fail-groups { display: grid; gap: 10px; margin-top: 14px; }
+.fail-group { border: 1px solid var(--edge); border-radius: 12px; background: var(--panel); overflow: hidden; }
+.fail-head { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 14px; }
+.fail-head input, .fail-group li input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.fail-words { display: grid; gap: 1px; min-width: 0; flex: 1; }
+.fail-words b { font-weight: 600; overflow-wrap: anywhere; }
+.fail-words .grey { font-size: 13px; }
+.fail-head .get-cover, .fail-head .get-art { flex: none; }
+.fail-fold svg { transition: rotate 200ms var(--ease); rotate: 180deg; }
+.shut .fail-fold svg { rotate: 0deg; }
+.shut ul { display: none; }
+.fail-group ul { list-style: none; margin: 0; padding: 0; }
+.fail-group li { display: flex; align-items: center; gap: 10px; padding: 4px 12px 4px 14px; border-top: 1px solid var(--edge); min-height: 52px; }
+.fail-group li:hover { background: var(--row); }
+.fail-group li label { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; padding: 5px 0; cursor: pointer; }
+.fail-group li label:has(:disabled) { cursor: default; }
+.fail-song { display: grid; gap: 1px; min-width: 0; }
+.fail-song b { font-weight: 500; overflow-wrap: anywhere; }
+.fail-song .grey { font-size: 13px; line-height: 1.4; }
+.fail-side { display: flex; align-items: center; gap: 6px; flex: none; }
+.fail-side > svg { width: 18px; height: 18px; margin-right: 10px; color: var(--grey); }
+@media (max-width: 860px) {
+  .fail-head .btn:not(.round) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .fail-fold svg { transition: none; } }

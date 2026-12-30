@@ -1,0 +1,308 @@
+/* The music-player look, loaded after musicapp.css: plain dark colours with white buttons, your library in the menu
+   on the left, big album headers, playlists as pictures, a Search page, the queue beside the big player, and
+   Settings in tabs. Also makes the window feel like a program: no page scroll bar, no selecting words by accident.
+   Most of it is for the PC only; the phone page keeps its own look (phone.css). */
+
+/* ==== pages sit straight on the window; only separate things get a box ======================================= */
+:root:not(.phone) .wide-page > .head:first-child h2 { font-size: 28px; line-height: 1.2; }
+:root:not(.phone) .wide-page.panel { padding: 8px 4px; border-color: transparent; background: transparent; }
+
+/* ==== feels like a program, not a web page ================================================================ */
+html { scrollbar-width: none; }                                   /* the window itself shows no scroll bar */
+html::-webkit-scrollbar { display: none; }
+:root:not(.phone) ::-webkit-scrollbar { width: 10px; height: 10px; }
+:root:not(.phone) ::-webkit-scrollbar-track { background: transparent; }
+:root:not(.phone) ::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 99px; background: var(--line) padding-box; }
+:root:not(.phone) ::-webkit-scrollbar-thumb:hover { background: var(--grey) padding-box; }
+:root:not(.phone) ::-webkit-scrollbar-corner { background: transparent; }
+:root:not(.phone) body { -webkit-user-select: none; user-select: none; }
+:root:not(.phone) :is(input, textarea, select, pre, [contenteditable], #log, .sung, .path, .datafile, .why, .rejects, .phonecard .big) {
+  -webkit-user-select: text; user-select: text;
+}
+:root:not(.phone) img { -webkit-user-drag: none; }
+
+/* ==== the menu on the left ================================================================================= */
+:root.phone .side-only, .nolib .lib-side { display: none !important; }
+@media (max-width: 620px) { :root:not(.phone) .side-only { display: none !important; } }
+@media (min-width: 621px) {
+  :root:not(.phone) .bar { scrollbar-width: none; gap: 8px; padding-top: 18px; }
+  :root:not(.phone) .bar::-webkit-scrollbar { display: none; }
+  :root:not(.phone) .bar .side-hide { display: none !important; }
+  :root:not(.phone) .bar { overflow: hidden; }
+  :root:not(.phone) .bar .tabs { margin-top: 8px; align-self: stretch; min-height: 0; overflow: hidden auto; scrollbar-width: none;
+                                 -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent); }
+  :root:not(.phone) .bar .tabs::-webkit-scrollbar { display: none; }
+  :root:not(.phone) .bar .tabs > * { flex: none; }
+  :root:not(.phone) .bar .tabs .glide { display: none; }
+  :root:not(.phone) .bar .tabs button { min-height: 34px; border-radius: 8px; gap: 12px; font-size: 14px; transition: background-color 150ms, color 150ms; }
+  :root:not(.phone) .bar .tabs button[aria-current],
+  :root:not(.phone) .bar .tabs.glided > button[aria-current] { background: var(--tint) !important; color: var(--text); }
+  :root:not(.phone) .bar .side-label { margin: 18px 10px 6px; color: var(--grey); font-size: 13px; font-weight: 500; }
+  :root:not(.phone) .bar .side-lists { display: grid; gap: 2px; }
+  :root:not(.phone) .bar .side-lists .side-label { margin-top: 20px; }
+  :root:not(.phone) .bar .side-list { min-height: 48px; padding: 4px 10px; gap: 12px; }
+  :root:not(.phone) .side-list .art { width: 36px; flex: none; border-radius: 4px; }
+  :root:not(.phone) .side-list .words { display: grid; min-width: 0; line-height: 1.3; }
+  :root:not(.phone) .side-list b, :root:not(.phone) .side-list small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  :root:not(.phone) .side-list b { color: var(--text); font-weight: 600; font-size: 14px; }
+  :root:not(.phone) .side-list small { color: var(--grey); font-size: 12.5px; font-weight: 500; }
+  :root:not(.phone) .lib-tools > .tabs[aria-label="Show"] { display: none; }     /* Songs, Albums, Artists are in the menu */
+}
+@media (min-width: 621px) and (max-width: 1040px) {
+  :root:not(.phone) .bar .side-label, :root:not(.phone) .bar .side-lists { display: none !important; }
+}
+
+/* ==== pictures made of four album covers ================================================================== */
+.mosaic > svg { width: 40%; height: 40%; opacity: .55; }
+.mosaic.four { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; place-items: stretch; }
+.mosaic.four > svg { display: none; }
+.mosaic.four img { position: static; width: 100%; height: 100%; min-width: 0; min-height: 0; }
+
+/* ==== the Library page ===================================================================================== */
+:root:not(.phone) .lib.panel { background: transparent; border-color: transparent; padding: 8px 4px 0; }
+:root:not(.phone) .lib .head { gap: 14px 24px; }
+:root:not(.phone) .lib .head h2 { font-size: 28px; line-height: 1.2; font-weight: 600; }
+.lib-kind { margin-bottom: 4px; color: var(--grey); font-size: 14px; }
+.lib-kind:empty, .lib:not(.is-inside) .lib-kind { margin-bottom: 4px; color: var(--grey); font-size: 14px; }
+.lib-acts { display: flex; align-items: center; gap: 10px; }
+:root:not(.phone) #libPlay { min-width: 92px; }
+:root:not(.phone) #libMix { width: var(--ctl); padding: 0; font-size: 0; gap: 0; }
+:root:not(.phone) .lib.is-inside .head {
+  display: grid; grid-template-columns: auto auto minmax(0,1fr); grid-template-rows: minmax(0,1fr) auto; align-items: end;
+}
+:root:not(.phone) .lib.is-inside #libBack { grid-column: 1; grid-row: 1 / 3; align-self: start; }
+:root:not(.phone) .lib.is-inside .lib-cover { grid-column: 2; grid-row: 1 / 3; }
+:root:not(.phone) .lib.is-inside .head .grow { grid-column: 3; grid-row: 1; }
+:root:not(.phone) .lib.is-inside .lib-acts { grid-column: 3; grid-row: 2; }
+.lib-cover { width: 190px; border-radius: 6px; }
+.lib-cover > svg { width: 34%; height: 34%; opacity: .55; }
+:root:not(.phone) .song { border-radius: 8px; }
+:root:not(.phone) .as-list .art { border-radius: 4px; }
+:root:not(.phone) .as-grid .song { border-radius: 8px; }
+:root:not(.phone) .as-grid .art { border-radius: 6px; }
+.of-artists .art, :root:not(.phone) .of-artists .art { border-radius: 50%; }
+:root:not(.phone) .lib .empty { background: transparent; }
+
+/* Playlists and Search: their own pictures instead of the song list */
+.lib.listing .lib-tools, .lib.listing #libHead, .lib.listing #libBox, .lib.listing #libEmpty,
+.lib.listing #libPlay, .lib.listing #libMix, .lib.browsing #libHead, .lib.browsing #libBox, .lib.browsing #libEmpty,
+.lib.browsing #libPlay, .lib.browsing #libMix { display: none !important; }
+.lib[data-view="search"]:not(.is-inside) .lib-tools > :not(.find):not(.looks):not(#libSort) { display: none !important; }
+.lib.browsing .lib-tools > :not(.find) { display: none !important; }
+.lib[data-view="search"]:not(.is-inside) .lib-tools .find { flex: 1 1 100%; min-height: 44px; padding: 0 16px; border-radius: 8px; font-size: 16px; order: -1; }
+.lib-lists { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 6px; margin-top: 18px; padding-bottom: 20px; }
+.lib-lists > .empty { grid-column: 1 / -1; }
+.l-card { position: relative; display: grid; align-content: start; gap: 8px; min-width: 0; padding: 10px; border-radius: 8px; cursor: pointer;
+          transition: background-color 150ms; }
+.l-card:hover, .l-card:focus-visible { background: var(--row); }
+.l-card .art { width: 100%; border-radius: 6px; }
+.l-card .words { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 4px; }
+.l-card .words > div { min-width: 0; }
+.l-card .name { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.l-card .by { color: var(--grey); font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.l-card .dots { display: grid; place-items: center; width: 34px; height: 34px; margin-right: -6px; border: 0; border-radius: 50%;
+                background: none; color: var(--grey); cursor: pointer; }
+.l-card .dots:hover { background: var(--tint); color: var(--text); }
+.l-play { position: absolute; right: 10px; bottom: 10px; z-index: 2; display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
+          border: 0; border-radius: 50%; background: var(--accent); color: var(--on-accent); cursor: pointer;
+          opacity: 0; translate: 0 6px; transition: opacity 150ms, translate 150ms var(--ease); }
+.l-play svg { fill: currentColor; }
+.l-card:hover .l-play, .l-card:focus-within .l-play { opacity: 1; translate: 0 0; }
+.lib-browse { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin-top: 18px; padding-bottom: 20px; }
+.lib-browse > p { grid-column: 1 / -1; }
+.b-tile { display: grid; grid-template-columns: minmax(0,1fr) 72px; align-items: center; gap: 12px; min-height: 72px; padding: 0 0 0 16px; overflow: hidden;
+          border: 0; border-radius: 8px; background: var(--row); color: var(--text); text-align: left; cursor: pointer;
+          font: 600 15px/1.3 var(--font); transition: background-color 120ms; }
+.b-tile .words { display: grid; gap: 2px; min-width: 0; }
+.b-tile b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.b-tile small { color: var(--grey); font-size: 13px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.b-tile .art { width: 72px; height: 72px; border-radius: 0; }
+.b-tile .art > svg { opacity: .55; }
+.b-tile:hover { background: var(--lift); }
+@media (max-width: 620px) {
+  :root:not(.phone) .lib .head .lib-acts { order: 1; }
+  :root:not(.phone) .lib.is-inside .head { grid-template-columns: auto minmax(0,1fr); }
+  :root:not(.phone) .lib.is-inside .lib-cover { width: 110px; }
+  :root:not(.phone) .lib.is-inside #libBack { display: none; }
+  :root:not(.phone) .lib.is-inside .lib-cover { grid-column: 1; }
+  :root:not(.phone) .lib.is-inside .head .grow, :root:not(.phone) .lib.is-inside .lib-acts { grid-column: 2; }
+}
+
+/* ==== the player along the bottom ========================================================================= */
+:root:not(.phone) .player .kind button { font-size: 0; gap: 0; padding: 0 10px; min-height: 34px; }
+:root:not(.phone) .player .kind button svg { width: 17px; height: 17px; }
+:root:not(.phone) .player .ends { gap: 2px; }
+:root:not(.phone) .player .ends .round-btn { width: 38px; height: 38px; }
+:root:not(.phone) .player .vol { width: 96px; }
+@media (min-width: 861px) {
+  :root:not(.phone) .player {
+    grid-template-columns: 56px minmax(0,1fr) minmax(240px,520px) minmax(max-content,1fr); grid-template-rows: auto auto;
+    gap: 0 14px; padding: 10px 20px;
+  }
+  :root:not(.phone) .player .cover { grid-column: 1; grid-row: 1 / 3; width: 56px; height: 56px; border-radius: 4px; }
+  :root:not(.phone) .player .now { display: contents; }
+  :root:not(.phone) .player .said-now { grid-column: 2; grid-row: 1 / 3; display: grid; gap: 2px; align-content: center; }
+  :root:not(.phone) .player .said-now b { font-size: 15px; font-weight: 600; }
+  :root:not(.phone) .player .said-now span { font-size: 13px; }
+  :root:not(.phone) .player .keys { grid-column: 3; grid-row: 1; justify-content: center; gap: 8px; }
+  :root:not(.phone) .player .keys .round-btn { width: 36px; height: 36px; color: var(--grey); }
+  :root:not(.phone) .player .keys .round-btn:hover { color: var(--text); background: none; }
+  :root:not(.phone) .player .keys .round-btn[aria-pressed="true"] { color: var(--text); background: none; }
+  :root:not(.phone) .player .keys .round-btn.main { width: 38px; height: 38px; color: var(--on-accent); background: var(--accent); }
+  :root:not(.phone) .player .seek { grid-column: 3; grid-row: 2; grid-template-columns: 40px minmax(0,1fr) 40px; font-size: 12px; }
+  :root:not(.phone) .player .ends { grid-column: 4; grid-row: 1 / 3; justify-content: flex-end; }
+  :root:not(.phone) body.playing { padding-bottom: 96px; }
+  :root:not(.phone) .stage.big { padding-bottom: 104px; }
+}
+@media (min-width: 1240px) {          /* the song's name has room in a window of the usual size too, not only in a wide one */
+  :root:not(.phone) .player { grid-template-columns: 56px minmax(170px,1fr) minmax(200px,520px) minmax(max-content,1fr); }
+}
+@media (min-width: 621px) {
+  :root:not(.phone) .player, :root:not(.phone) .player.panel { background: var(--side); }
+}
+:root:not(.phone) input.line::-webkit-slider-runnable-track { height: 4px; }
+:root:not(.phone) input.line::-webkit-slider-thumb { width: 12px; height: 12px; margin-top: -4px; border: 0; opacity: 0; transition: opacity 120ms; }
+:root:not(.phone) input.line:hover::-webkit-slider-thumb, :root:not(.phone) input.line:focus-visible::-webkit-slider-thumb { opacity: 1; }
+
+/* ==== the big player: words or the queue beside the cover ================================================ */
+body.q-on .word-side, body:not(.q-on) .queue-side { display: none !important; }
+.queue-side { align-self: stretch; min-height: 0; min-width: 0; display: grid; grid-template-rows: auto minmax(0,1fr); gap: 6px; }
+.q-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.q-head h3 { font-size: 18px; font-weight: 600; }
+.q-list { min-height: 0; overflow: hidden auto; margin: 0 -6px; padding: 0 6px 12px; }
+.q-label { margin: 16px 8px 6px; color: var(--grey); font-size: 13px; font-weight: 500; }
+.q-row { display: grid; grid-template-columns: 44px minmax(0,1fr) auto; align-items: center; gap: 12px; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+.q-row:hover, .q-row:focus-visible { background: var(--row); }
+.q-row.now { background: var(--tint); cursor: default; }
+.q-row.past { opacity: .5; }
+.q-row .q-art { width: 44px; border-radius: 4px; }
+.q-row .q-art > svg { width: 40%; height: 40%; opacity: .55; }
+.q-row .words { display: grid; min-width: 0; line-height: 1.3; }
+.q-row b, .q-row .words span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.q-row b { font-weight: 600; font-size: 15px; }
+.q-row .words span { color: var(--grey); font-size: 13.5px; }
+.q-row .len { color: var(--grey); font-size: 13px; font-variant-numeric: tabular-nums; }
+.q-more { margin: 10px 8px; }
+@media (max-width: 860px) { .queue-side { grid-row: 2; } }
+:root:not(.phone) .card-now .art { border-radius: 6px; }
+
+/* ==== Settings, sorted into tabs ============================================================================ */
+.set-top { grid-column: 1 / -1; display: grid; gap: 14px; min-width: 0; }
+.set-words h2 { font-size: 28px; line-height: 1.2; font-weight: 600; }
+.set-find { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 12px; border-radius: 8px;
+            background: var(--row); border: 1px solid var(--edge); color: var(--grey); cursor: text; }
+.set-find:focus-within { border-color: var(--line); }
+.set-find input { flex: 1; min-width: 0; min-height: 38px; padding: 0; border: 0; border-radius: 0; background: none; outline: none; }
+.set-tabs { flex-wrap: wrap; justify-self: start; max-width: 100%; }
+.set-tabs button { display: inline-flex; align-items: center; gap: 8px; }
+.set-tabs button svg { width: 16px; height: 16px; }
+.set-tabs.dim button { opacity: .55; }
+.set-tabs.dim .glide { opacity: 0 !important; }
+.set-none { padding: 30px 0; text-align: center; }
+body[data-page="controls"] .cat-off { display: none !important; }
+body[data-page="controls"] .right > .queue.for-controls > .head { display: none; }
+@media (min-width: 621px) {
+  :root:not(.phone) body[data-page="controls"] main { grid-template-columns: minmax(0,1fr); max-width: 900px; gap: 14px; }
+  :root:not(.phone) body[data-page="controls"] main > .left, :root:not(.phone) body[data-page="controls"] main > .right { gap: 14px; }
+}
+body[data-page="controls"] .right > .queue.for-controls { padding: 0; background: transparent; border-color: transparent; box-shadow: none;
+                                                          -webkit-backdrop-filter: none; backdrop-filter: none; }
+body[data-page="controls"] #controlRows { display: grid; gap: 14px; }
+body[data-page="controls"] #controlRows > :is(section, .choices) { margin: 0; padding: 14px 20px 8px; border-radius: 10px; background: var(--panel);
+                                                                  border: 1px solid var(--edge); }
+body[data-page="controls"] #controlRows > :is(section, .choices) > h3 { margin: 2px 0 4px; font-size: 16px; }
+body[data-page="controls"] .set { min-height: 56px; }
+
+/* ==== The deck on the big player: seek bar, the main buttons, and a row of extras ==== */
+.deck { display: grid; gap: 14px; width: 100%; max-width: 440px; justify-self: stretch; margin-top: 4px; }
+.d-seek { display: grid; grid-template-columns: 44px minmax(0,1fr) 44px; align-items: center; gap: 8px; font-size: 12px; color: var(--grey); font-variant-numeric: tabular-nums; }
+.d-seek > span:last-child { text-align: right; }
+.d-seek .line { width: 100%; }
+.d-keys { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.d-keys .round-btn { width: 44px; height: 44px; flex: none; }
+.d-keys .round-btn svg.i { width: 20px; height: 20px; }
+.d-keys .round-btn.main { width: 52px; height: 52px; background: var(--accent); color: var(--on-accent); }
+.d-keys .round-btn.main svg.i { width: 22px; height: 22px; }
+.d-keys .spare[aria-pressed="true"] { color: var(--accent); background: var(--tint); }
+.d-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 -10px; }
+.d-chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: none;
+          color: var(--grey); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; transition: background-color 120ms, color 120ms; }
+.d-chip svg.i { width: 16px; height: 16px; }
+.d-chip:hover { background: var(--tint); color: var(--text); }
+.d-chip.on, .d-chip[aria-pressed="true"] { background: var(--tint); color: var(--text); }
+.d-volume { display: flex; align-items: center; gap: 4px; margin-left: auto; min-width: 120px; flex: 1 1 120px; max-width: 170px; }
+.d-volume .round-btn { width: 34px; height: 34px; flex: none; }
+.d-volume .line { flex: 1; min-width: 0; }
+.stage.film-on .deck { display: none; }
+/* with the deck on screen, the bar below doesn't repeat the same buttons (a phone has no deck) */
+@media (min-width: 861px) {
+  :root:not(.phone) .card-now .art { width: min(100%, 38vh); }
+  :root:not(.phone) body:has(.stage.big:not(.film-on):not([hidden])) #player > .keys,
+  :root:not(.phone) body:has(.stage.big:not(.film-on):not([hidden])) #player .now .seek { visibility: hidden; }
+}
+@media (max-width: 860px) {
+  :root:not(.phone) .player .cover { width: 48px; height: 48px; border-radius: 6px; }
+  :root:not(.phone) body:has(.stage.big:not(.film-on):not([hidden])) #player > .keys,
+  :root:not(.phone) body:has(.stage.big:not(.film-on):not([hidden])) #player .now .seek { display: none; }
+  .card-now .deck { grid-column: 1 / -1; max-width: none; }
+  .d-keys .round-btn { width: 40px; height: 40px; }
+  .d-keys .round-btn.main { width: 48px; height: 48px; }
+}
+:root.phone .deck { display: none; }
+/* the round buttons share the bottom row, whether or not a status note shows above them */
+@media (min-width: 1041px) { :root:not(.phone) .bar #themeBtn { grid-row: 4; } }
+
+/* ==== Right-click menu: Edit & organize opens its own menu; Settings switches for each item ==== */
+.menu button.has-sub .menu-sub { margin-left: auto; padding-left: 10px; color: var(--grey); font-size: 18px; line-height: 1; }
+.menu .menu-top { margin: 6px 0 2px; padding: 4px 10px; color: var(--grey); font-size: 13px; font-weight: 500; }
+#controlRows .set-note { margin: 0 0 6px; font-size: 13.5px; }
+#controlRows .menu-subrow { padding-left: 18px; }
+#controlRows .menu-subrow.off { opacity: .45; }
+
+/* ==== Liked songs: its own card on the Playlists page ==== */
+.liked-art { display: grid; place-items: center; background: var(--lift); color: var(--text); }
+.liked-art > svg.i { width: 30%; height: 30%; opacity: 1; stroke: currentColor; fill: currentColor; }
+/* ==== The menu folds: the ☰ button, the strip of icons, and headings that fold what's under them ==== */
+:root:not(.phone) .side-burger, :root:not(.phone) .side-foot .btn.round { width: 34px; height: 34px; min-height: 0; padding: 0; flex: none; }
+.side-foot { display: contents; }
+@media (min-width: 621px) {
+  :root:not(.phone) .bar { grid-template-columns: 32px minmax(0,1fr) auto; transition: width 180ms var(--ease, ease), padding 180ms; }
+  :root:not(.phone) body { transition: padding-left 180ms var(--ease, ease); }
+  :root:not(.phone) .player { transition: left 180ms var(--ease, ease); }
+  :root:not(.phone) .bar .side-burger { grid-column: 3; grid-row: 1; justify-self: end; border-color: transparent; background: none; color: var(--grey); }
+  :root:not(.phone) .bar .side-foot .btn { min-height: 34px; border-color: transparent; background: none; color: var(--grey); }
+  :root:not(.phone) .bar .side-foot .btn:hover, :root:not(.phone) .bar .side-burger:hover { background: var(--tint); color: var(--text); }
+  :root:not(.phone) .bar .side-foot { grid-column: 1 / -1; grid-row: 4; display: flex; align-items: center; gap: 4px; width: 100%; }
+  :root:not(.phone) .bar .side-foot [data-start] { flex: 1; }
+  :root:not(.phone) .bar .side-foot .side-set[aria-current] { background: var(--tint); color: var(--text); }
+  :root:not(.phone) .bar .side-fold { display: flex; align-items: center; gap: 6px; cursor: pointer; border-radius: 6px; }
+  :root:not(.phone) .bar .side-fold:hover { color: var(--text); }
+  :root:not(.phone) .bar .side-fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  :root:not(.phone) .bar .fold-caret { width: 14px; height: 14px; margin-left: auto; transition: rotate 150ms; }
+  :root:not(.phone) .bar .side-fold[aria-expanded="false"] .fold-caret { rotate: -90deg; }
+}
+@media (min-width: 1041px) {
+  :root:not(.phone):not(.side-rail) .bar .tabs .fold-off,
+  :root:not(.phone):not(.side-rail) .bar .side-lists.folded .side-list { display: none !important; }
+  /* the strip of icons, by choice */
+  :root.side-rail:not(.phone) { --side-w: 76px; }
+  :root.side-rail:not(.phone) .bar { grid-template-columns: minmax(0,1fr); justify-items: center; padding: 18px 10px; }
+  :root.side-rail:not(.phone) .bar .logo, :root.side-rail:not(.phone) .bar h1 { display: none; }
+  :root.side-rail:not(.phone) .bar .side-burger { grid-column: 1; justify-self: center; }
+  :root.side-rail:not(.phone) .bar .tabs { margin-top: 10px; justify-self: stretch; }
+  :root.side-rail:not(.phone) .bar .tabs button { justify-content: center; padding: 0; min-height: 36px; }
+  :root.side-rail:not(.phone) .bar .tabs button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  :root.side-rail:not(.phone) .bar .side-label, :root.side-rail:not(.phone) .bar .side-lists { display: none !important; }
+}
+/* the window is narrow, so the menu is a strip of icons already: no ☰ needed */
+@media (min-width: 621px) and (max-width: 1040px) {
+  :root:not(.phone) .bar .side-burger { display: none; }
+}
+@media (min-width: 621px) and (max-width: 1040px) {
+  :root:not(.phone) .bar .side-foot { flex-direction: column; }
+}
+@media (min-width: 1041px) {
+  :root.side-rail:not(.phone) .bar .side-foot { flex-direction: column; }
+  :root.side-rail:not(.phone) .bar .side-foot [data-start] { flex: none; width: 44px; padding: 0; font-size: 0; gap: 0; }
+}
+@media (max-width: 620px) { :root:not(.phone) .side-burger, :root:not(.phone) .side-set { display: none; } }

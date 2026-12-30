@@ -1,0 +1,118 @@
+/* The Activity page and the small card in the menu (activity.js). Colours come from index.html. */
+body:not([data-page="activity"]) .for-activity { display: none !important; }
+body[data-page="activity"] main > .left, body[data-page="activity"] main > .right { display: none; }
+.act-page { width: 100%; max-width: 920px; }
+.act-part { margin-top: 28px; }
+.act-part h3 { margin: 0 0 8px; font-size: 14px; font-weight: 500; color: var(--grey); }
+.act-list { margin: 0; padding: 0; list-style: none; display: grid; }
+.act-row { display: grid; grid-template-columns: 48px minmax(0,1fr) auto; align-items: center; gap: 0 14px; padding: 12px 18px; }
+.act-row + .act-row { border-top: 1px solid var(--edge); }
+.act-list > .now { padding: 16px 18px; border: 1px solid var(--edge); border-radius: 12px; background: var(--panel); }
+.act-list > .now + .now { margin-top: 8px; border-top: 1px solid var(--edge); }
+.act-words { display: grid; gap: 2px; min-width: 0; }
+.act-name { justify-self: start; max-width: 100%; padding: 0; border: 0; background: none; color: var(--text); font: 600 15px/1.35 var(--font); text-align: left; cursor: pointer;
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 4px; }
+.act-name:hover { text-decoration: underline; text-underline-offset: 3px; }
+.act-name:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.act-line { font-size: 13.5px; line-height: 1.45; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.act-side { display: flex; align-items: center; gap: 16px; }
+.act-nums { display: grid; justify-items: end; gap: 2px; }
+.act-pct { font-size: 18px; line-height: 1.25; font-weight: 600; font-variant-numeric: tabular-nums; }
+.act-left { font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.act-dot { justify-self: center; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--row); color: var(--grey); }
+.act-dot svg { width: 17px; height: 17px; }
+.act-row.bad .act-dot { background: var(--warn); color: var(--warn-text); }
+.act-row.done .act-name { font-weight: 500; }
+
+/* the ring */
+.act-ring { position: relative; display: grid; place-items: center; width: 48px; height: 48px; flex: none; }
+.act-ring > svg { grid-area: 1/1; width: 100%; height: 100%; rotate: -90deg; }
+.act-ring circle { fill: none; stroke-width: 3; }
+.act-ring .way { stroke: color-mix(in srgb, var(--text) 14%, transparent); }
+.act-ring .done { stroke: var(--accent); stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; transition: stroke-dashoffset 700ms var(--ease); }
+.act-ring.unknown .done { stroke-dasharray: 24 76; stroke-dashoffset: 0; transition: none; }
+.act-ring.unknown > svg { animation: act-round 1.1s linear infinite; }
+.act-ring.bad .done { stroke: var(--warn-text); }
+.act-pic { grid-area: 1/1; display: grid; place-items: center; color: var(--text); }
+.act-pic svg { width: 19px; height: 19px; }
+.act-ring.big { width: 64px; height: 64px; }
+.act-ring.big .act-pic svg { width: 26px; height: 26px; }
+.act-ring.small { width: 34px; height: 34px; }
+.act-ring.small circle { stroke-width: 3.5; }
+.act-ring.small .act-pic svg { width: 15px; height: 15px; }
+@keyframes act-round { to { transform: rotate(360deg); } }
+
+/* the songs on their way */
+.act-songs { grid-column: 1 / -1; list-style: none; margin: 14px 0 0; padding: 14px 0 2px; border-top: 1px solid var(--edge); display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px 28px; }
+.act-song { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: baseline; gap: 5px 10px; font-size: 13.5px; }
+.act-song b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.act-song .grey { font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.act-song .meter { grid-column: 1 / -1; height: 3px; margin: 0; }
+
+.act-note { display: flex; align-items: center; gap: 10px; margin: 18px 0 0; padding: 12px 16px; border-radius: 10px; background: var(--row); font-size: 14px; }
+.act-note svg { width: 18px; height: 18px; flex: none; color: var(--grey); }
+.act-none { display: flex; align-items: center; gap: 18px; margin-top: 28px; padding: 22px 20px; border: 1px solid var(--edge); border-radius: 12px; background: var(--panel); }
+.act-none b { font-size: 16px; font-weight: 600; }
+.act-none p { margin: 3px 0 0; max-width: 56ch; font-size: 14px; }
+.act-row[hidden], .act-songs[hidden], .act-part[hidden], .act-note[hidden], .act-none[hidden], .act-card[hidden], .act-n[hidden] { display: none; }
+
+/* in the menu */
+.act-n { margin-left: auto; min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--lift); color: var(--text); font: 600 12px/20px var(--font); text-align: center; font-variant-numeric: tabular-nums; }
+.act-card { display: none; }
+@media (min-width: 621px) {
+  :root:not(.phone) .bar .act-card:not([hidden]) {
+    grid-column: 1 / -1; grid-row: 3; display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: 9px 10px; border: 1px solid var(--edge); border-radius: 10px;
+    background: var(--row); color: var(--text); font: 500 13px/1.3 var(--font); text-align: left; cursor: pointer; transition: background-color 120ms, scale 160ms var(--ease);
+  }
+  :root:not(.phone) .bar .act-card:hover { background: var(--lift); }
+  :root:not(.phone) .bar .act-card:active { scale: .98; }
+  .act-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .act-card .act-words > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .act-card b { font-weight: 600; }
+  :root:not(.phone) .bar:has(.act-card:not([hidden])) #pill.quiet { display: none; }   /* the card says it already */
+  .act-card .grey { font-size: 12.5px; font-variant-numeric: tabular-nums; }
+}
+@media (min-width: 621px) and (max-width: 1040px) {
+  :root:not(.phone) .bar .act-card:not([hidden]) { width: 46px; padding: 5px; justify-content: center; }
+  .act-card .act-words { display: none; }
+  :root:not(.phone) .bar .tabs .act-n { display: none; }
+}
+@media (min-width: 1041px) {
+  :root.side-rail:not(.phone) .bar .act-card:not([hidden]) { width: 46px; padding: 5px; justify-content: center; }
+  :root.side-rail .act-card .act-words, :root.side-rail .bar .act-n { display: none; }
+}
+
+/* small screens */
+@media (max-width: 620px) {
+  .act-list > .now { padding: 14px; gap: 0 12px; }
+  .act-row { gap: 0 12px; padding: 12px 0; }
+  .now .act-side { display: contents; }
+  .now .act-nums { grid-column: 2 / -1; grid-row: 2; display: flex; align-items: baseline; gap: 8px; margin-top: 4px; }
+  .now .act-nums:not(:has(b:not(:empty))) { display: none; }
+  .now .act-pct { font-size: 14px; }
+  .now .act-songs { grid-row: 3; }
+  .now .btn { grid-column: 3; grid-row: 1; }
+  .act-row.done { grid-template-columns: 48px minmax(0,1fr); }
+  .act-row.done .act-side { grid-column: 2; }
+  .act-songs { grid-template-columns: minmax(0,1fr); }
+}
+.phone .bar .act-top { position: relative; }
+.phone .bar .act-top .act-n { position: absolute; top: -3px; right: -3px; margin: 0; background: var(--accent); color: var(--on-accent); }
+.phone .bar .act-top[aria-current] { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+@media (prefers-reduced-motion: reduce) {
+  .act-ring .done { transition: none; }
+  .act-ring.unknown > svg { animation-duration: 3s; }
+}
+
+/* the Download page keeps the total; each song is on the Activity page */
+#paceSongs { display: none; }
+
+/* the Live sort, at the top of the page */
+.act-sort { margin-top: 24px; padding: 14px 18px; border: 1px solid var(--edge); border-radius: 12px; background: var(--panel); }
+.act-sort-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.act-sort-head .grow { display: grid; gap: 2px; min-width: 200px; }
+.act-sort-head h3 { margin: 0; font-size: 16px; font-weight: 600; color: var(--text); }
+.act-sort-head .grey { font-size: 13.5px; line-height: 1.45; }
+.act-sort-head .switch { margin: 0; }
+.act-sort .live { margin: 16px 0 4px; padding: 0; border: 0; background: none; }
+.act-page .act-sort:not(.on) .live { display: none; }

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nightsung</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #101011; color: #f1f1ef;
+               font: 16px/1.5 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; }
+  body { display: grid; place-items: center; user-select: none; }
+  .box { text-align: center; max-width: 460px; padding: 24px; }
+  .logo { width: 132px; height: 132px; margin: 0 auto 8px; }
+  .logo svg { display: block; }
+  h1 { font-size: 22px; font-weight: 600; margin: 0 0 6px; }
+  p { color: #a3a39f; margin: 0; }
+  .bar { width: 180px; height: 4px; margin: 26px auto 0; border-radius: 4px; background: #212123; overflow: hidden; position: relative; }
+  .bar i { position: absolute; inset: 0 auto 0 0; width: 40%; border-radius: 4px; background: #f1f1ef;
+           animation: slide 1.3s ease-in-out infinite; }
+  @keyframes slide { from { left: -40%; } to { left: 100%; } }
+  @media (prefers-reduced-motion: reduce) { .bar i { animation: none; width: 100%; opacity: .5; } }
+  .error h1 { color: #ffb4a8; }
+  .error .bar { display: none; }
+  .error p { color: #a3a39f; white-space: pre-line; }
+</style>
+</head>
+<body>
+<div class="box" id="box">
+  <div class="logo" aria-hidden="true">
+    <svg width="132" height="132" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><radialGradient id="s-sky" cx=".5" cy=".5" r=".75"><stop offset="0" stop-color="#26170F"/><stop offset=".5" stop-color="#110C0D"/><stop offset="1" stop-color="#070708"/></radialGradient><linearGradient id="s-hot" x1="0" x2="1"><stop offset="0" stop-color="#FF7A1A" stop-opacity="0"/><stop offset=".14" stop-color="#FF8A2B"/><stop offset=".4" stop-color="#FFF3DC"/><stop offset=".62" stop-color="#FFDDA3"/><stop offset=".86" stop-color="#FF8128"/><stop offset="1" stop-color="#FF7A1A" stop-opacity="0"/></linearGradient><linearGradient id="s-halo" x1="0" x2="1" y1="0" y2=".4"><stop offset="0" stop-color="#FFC070"/><stop offset=".4" stop-color="#FFF8EA"/><stop offset="1" stop-color="#FF9A45"/></linearGradient><filter id="s-b1" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="20"/></filter><filter id="s-b3" x="-20%" y="-200%" width="140%" height="500%"><feGaussianBlur stdDeviation="9"/></filter><clipPath id="s-front"><rect x="-320" y="0" width="640" height="300"/></clipPath><clipPath id="s-back"><rect x="-320" y="-300" width="640" height="300"/></clipPath></defs><g transform="translate(256 256) rotate(-17)"><circle r="128" fill="none" stroke="#FF7A1A" stroke-width="34" opacity=".7" filter="url(#s-b1)"/><g clip-path="url(#s-back)"><ellipse rx="224" ry="58" fill="none" stroke="url(#s-hot)" stroke-width="4" opacity="0.385"/><ellipse rx="212" ry="53" fill="none" stroke="url(#s-hot)" stroke-width="6" opacity="0.5599999999999999"/><ellipse rx="197" ry="47" fill="none" stroke="url(#s-hot)" stroke-width="9" opacity="0.7"/><ellipse rx="179" ry="40" fill="none" stroke="url(#s-hot)" stroke-width="8" opacity="0.7"/><ellipse rx="163" ry="33" fill="none" stroke="url(#s-hot)" stroke-width="5" opacity="0.5599999999999999"/><ellipse rx="150" ry="27" fill="none" stroke="url(#s-hot)" stroke-width="3" opacity="0.42"/></g><circle r="116" fill="#060607"/><circle r="119" fill="none" stroke="url(#s-halo)" stroke-width="15"/><g clip-path="url(#s-front)"><ellipse rx="190" ry="44" fill="none" stroke="#FF8A2B" stroke-width="34" opacity=".55" filter="url(#s-b3)"/><ellipse rx="224" ry="58" fill="none" stroke="url(#s-hot)" stroke-width="4" opacity="0.55"/><ellipse rx="212" ry="53" fill="none" stroke="url(#s-hot)" stroke-width="6" opacity="0.8"/><ellipse rx="197" ry="47" fill="none" stroke="url(#s-hot)" stroke-width="9" opacity="1"/><ellipse rx="179" ry="40" fill="none" stroke="url(#s-hot)" stroke-width="8" opacity="1"/><ellipse rx="163" ry="33" fill="none" stroke="url(#s-hot)" stroke-width="5" opacity="0.8"/><ellipse rx="150" ry="27" fill="none" stroke="url(#s-hot)" stroke-width="3" opacity="0.6"/></g></g></svg>
+  </div>
+  <h1 id="title">Starting Nightsung…</h1>
+  <p id="text">This takes a few seconds.</p>
+  <div class="bar"><i></i></div>
+</div>
+<script>
+  // Called by the desktop app (it runs this page's code; the page itself can't call the app).
+  window.showError = function (title, text) {
+    document.getElementById("box").className = "box error";
+    document.getElementById("title").textContent = title;
+    document.getElementById("text").textContent = text;
+  };
+  window.showStatus = function (text) { document.getElementById("text").textContent = text; };
+</script>
+</body>
+</html>

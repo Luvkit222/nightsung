@@ -1,0 +1,133 @@
+/* The full view of the song that's playing (nowplaying.js). Always dark, whatever the rest of the app wears, because it
+   sits on the cover. Loaded after sonora.css. */
+
+.np-back, .np-foot, .np-corner, .np-heart { display: none; }
+:root:not(.phone) body.np-on .stage.big:not(.film-on) {
+  --text: #F6F4F1; --grey: rgba(246,244,241,.62); --row: rgba(255,255,255,.09); --lift: rgba(255,255,255,.16); --solid: #201E1D;
+  --tint: rgba(255,255,255,.1); --edge: rgba(255,255,255,.1); --line: rgba(255,255,255,.2);
+  --accent: var(--np-accent, #F1F1EF); --on-accent: #1A1412; --accent-text: #F6F4F1;
+  --np-art: min(46.5vh, 62vw); --np-top: 15vh; --np-foot: 148px;
+  color-scheme: dark; inset: 0; z-index: 30; padding: 0; background: #0C0A09; color: var(--text); display: block;
+}
+/* what used to be on the big player and isn't here */
+body.np-on .stage.big:not(.film-on) :is(.deck, .corner, .flowing) { display: none !important; }
+body.np-on .stage.big:not(.film-on) > * { position: absolute; }
+
+/* ---- the cover behind everything ---- */
+body.np-on .np-back { display: block; inset: 0; overflow: hidden; pointer-events: none; }
+.np-back i { position: absolute; inset: -12%; background: center / cover no-repeat; filter: blur(64px) saturate(1.2) brightness(.36); opacity: 0; transition: opacity 900ms ease; }
+.np-back i.on { opacity: 1; }
+.np-back::after { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 45%, rgba(8,6,5,.18), rgba(8,6,5,.62)); }
+
+/* ---- the cover, the name and the artist ---- */
+body.np-on .card-now { inset: 0; display: block; }
+body.np-on .card-now .side-now { position: absolute; left: 50%; top: var(--np-top); width: min(760px, 88vw); margin-left: calc(min(760px, 88vw) / -2);
+                                 display: grid; grid-template-columns: minmax(0,1fr); align-items: normal; justify-items: center; gap: 0; padding-right: 0; text-align: center; }
+:root:not(.phone) body.np-on .side-now .art { width: var(--np-art); border-radius: calc(var(--np-art) * .052); box-shadow: 0 18px 60px rgba(0,0,0,.38);
+                              transform-origin: 50% 0; transition: scale 700ms cubic-bezier(.32,.72,0,1); }
+body.np-on .np-words { width: 100%; padding-top: clamp(16px, 3.4vh, 34px); transform-origin: 50% 0; transition: translate 700ms cubic-bezier(.32,.72,0,1); }
+body.np-on .np-name { position: relative; display: inline-block; max-width: calc(100% - 96px); }
+body.np-on .card-now h2 { font-size: clamp(22px, 3.7vh, 40px); line-height: 1.18; font-weight: 700; letter-spacing: -.01em; text-wrap: balance;
+                          display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; padding-bottom: .08em; }
+body.np-on .np-by { margin-top: 6px; font-size: clamp(15px, 2.1vh, 21px); color: var(--grey); cursor: pointer; }
+body.np-on .np-by:hover { color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
+.np-album { display: none; }
+body.np-on .np-who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+body.np-on .np-who .np-by { display: inline-block; margin-bottom: 0; }
+body.np-on .np-album:not(:empty)::before { content: "\00b7"; display: inline-block; margin: 0 .5em; text-decoration: none; }
+body.np-on .np-heart { display: grid; place-items: center; position: absolute; left: 100%; top: calc(clamp(22px, 3.7vh, 40px) * .59 - 20px); width: 40px; height: 40px; margin-left: 10px;
+                       padding: 0; border: 0; border-radius: 50%; background: none; color: var(--grey); cursor: pointer; transition: opacity 300ms, scale 160ms, color 160ms; }
+.np-heart svg.i { width: 24px; height: 24px; }
+body.np-on .np-heart:hover { color: var(--text); }
+body.np-on .np-heart[aria-pressed="true"] { color: var(--accent); }
+.np-heart[aria-pressed="true"] svg.i { fill: currentColor; }
+.np-heart:active { scale: .9; }
+body.np-on[data-np="art"] .offer { display: none; }
+
+/* ---- nobody's touching anything: only the cover, a little bigger ---- */
+body.np-idle .stage { cursor: none; }
+body.np-idle :is(.np-heart, .np-foot, .np-corner, .word-tools) { opacity: 0 !important; pointer-events: none; }
+:root:not(.phone) body.np-on.np-idle[data-np="art"] .side-now .art { scale: 1.22; }
+body.np-on.np-idle[data-np="art"] .np-words { translate: 0 calc(var(--np-art) * .22); }
+
+/* ---- the buttons ---- (above the card, which covers the whole view and would take their clicks) */
+body.np-on :is(.np-foot, .np-corner) { z-index: 3; }
+body.np-on .np-foot { display: grid; gap: 16px; left: 50%; bottom: 20px; width: min(600px, 56vw); translate: -50% 0; transition: opacity 320ms ease; }
+.np-seek { display: grid; grid-template-columns: 40px minmax(0,1fr) 40px; align-items: center; gap: 10px; font-size: 14px; color: var(--grey); font-variant-numeric: tabular-nums; }
+.np-seek > span:last-child { text-align: right; }
+.np-seek .line { width: 100%; }
+:root:not(.phone) .np-foot input.line::-webkit-slider-thumb { opacity: 1; width: 16px; height: 16px; margin-top: -6px; background: #fff; }
+.np-keys { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: center; }
+.np-side { display: flex; align-items: center; gap: 4px; }
+.np-side.end { justify-content: flex-end; }
+.np-mid { display: flex; align-items: center; gap: 16px; }
+body.np-on .np-foot .round-btn, body.np-on .np-leave { position: relative; width: 44px; height: 44px; background: none; color: var(--grey); }
+body.np-on .np-foot .round-btn:hover, body.np-on .np-leave:hover { color: var(--text); background: var(--tint); }
+.np-foot .round-btn svg.i, .np-leave svg.i { width: 22px; height: 22px; }
+body.np-on .np-mid .round-btn { color: var(--text); }
+body.np-on .np-play svg.i { width: 26px; height: 26px; }
+body.np-on .np-mid .spare { color: var(--grey); }
+body.np-on .np-foot .round-btn[aria-pressed="true"] { color: var(--accent); background: none; }
+.np-foot .round-btn[aria-pressed="true"]::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: currentColor; }
+.np-vol { position: relative; display: flex; align-items: center; }
+.np-vol .line { position: absolute; right: 100%; width: 96px; margin-right: 4px; opacity: 0; pointer-events: none; transition: opacity 180ms; }
+.np-vol:hover .line, .np-vol:focus-within .line { opacity: 1; pointer-events: auto; }
+.np-vol::before { content: ""; position: absolute; right: 100%; top: 0; bottom: 0; width: 0; }
+.np-vol:hover::before { width: 110px; }
+
+body.np-on .np-corner { display: flex; align-items: center; gap: 12px; right: 26px; bottom: 20px; transition: opacity 320ms ease; }
+.np-modes { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--edge); border-radius: 14px; background: rgba(20,17,16,.32); }
+.np-mode { position: relative; display: grid; place-items: center; width: 46px; height: 38px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--grey); cursor: pointer;
+           transition: background-color 160ms, color 160ms; }
+.np-mode svg.i { width: 22px; height: 22px; }
+.np-mode:hover { color: var(--text); }
+.np-mode[aria-pressed="true"] { background: rgba(255,255,255,.14); color: var(--text); }
+
+/* ---- Lyrics or the queue beside the cover ---- */
+:root:not(.phone) body.np-on:not([data-np="art"]) .stage.big:not(.film-on) { --np-art: min(40vw - 60px, 100vh - var(--np-foot) - 210px, 520px); }
+body.np-on:not([data-np="art"]) .card-now { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(28px, 5vw, 90px); align-items: center; justify-content: center;
+                                            inset: 0 0 var(--np-foot) 0; padding: 44px clamp(28px, 6vw, 110px) 10px; max-width: none; }
+body.np-on:not([data-np="art"]) .card-now .side-now { position: relative; left: auto; top: auto; width: 100%; margin: 0; justify-self: end; }
+body.np-on:not([data-np="art"]) .card-now h2 { font-size: clamp(20px, 2.8vh, 30px); }
+body.np-on:not([data-np="art"]) .np-heart { top: calc(clamp(20px, 2.8vh, 30px) * .59 - 20px); }
+body.np-on[data-np="art"] :is(.word-side, .queue-side) { display: none !important; }
+body.np-on :is(.word-side, .queue-side) { height: 100%; max-width: 760px; width: 100%; }
+body.np-on .word-tools { transition: opacity 320ms ease; }
+body.np-on .sung p { color: inherit; opacity: .7; }
+body.np-on .sung.timed p { opacity: .42; }
+body.np-on .sung.timed .flow p.past { opacity: .28; }
+body.np-on .sung.timed.look-fade .flow p { opacity: calc(.5 - var(--off) * .1); }
+body.np-on .sung.timed.look-line .flow p { opacity: 0; }
+body.np-on .sung.timed .flow p.now { opacity: 1; }
+
+/* ---- a narrower window ---- */
+@media (max-width: 1180px) {
+  body.np-on .np-corner { top: 18px; bottom: auto; right: 20px; }
+  body.np-on .np-foot { width: min(600px, 86vw); }
+}
+@media (max-width: 860px) {
+  body.np-on:not([data-np="art"]) .card-now { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); gap: 12px; padding: 74px 20px 8px; }
+  :root:not(.phone) body.np-on:not([data-np="art"]) .stage.big:not(.film-on) { --np-art: 76px; }
+  body.np-on:not([data-np="art"]) .card-now .side-now { grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 14px; text-align: left; justify-items: start; }
+  body.np-on:not([data-np="art"]) .np-words { padding-top: 0; }
+}
+@media (max-width: 760px) { .np-mid { gap: 4px; } }
+@media (max-height: 560px) { :root:not(.phone) body.np-on[data-np="art"] .stage.big:not(.film-on) { --np-top: 7vh; --np-art: 42vh; } }
+
+/* the menu on the left and the bar are covered, so they don't float above while the view opens */
+:root.moving:not(.phone)[data-way="big"] :is(.bar, .player), :root.moving:not(.phone)[data-way="small"] :is(.bar, .player) { view-transition-name: none; }
+
+/* with a menu open on top of it */
+body.np-on .menu { z-index: 60; }
+@media (prefers-reduced-motion: reduce) {
+  body.np-on .np-words, :root:not(.phone) body.np-on .side-now .art, .np-back i { transition: none; }
+}
+@media (min-width: 861px) {
+  body.np-on .sung.still { font-size: clamp(18px, 2.6vh, 26px); line-height: 1.6; font-weight: 600; align-self: center; max-height: 100%; }
+  body.np-on:not([data-np="art"]) .card-now { padding-inline: max(clamp(28px, 6vw, 110px), (100vw - 1500px) / 2); }
+}
+
+/* ---- a music video shown big: the video and the player, no menu next to it ---- */
+:root:not(.phone) body:has(.stage.big:not([hidden])) .bar { visibility: hidden; }
+:root:not(.phone) body:has(.stage.big.film-on:not([hidden])) .stage.big { inset: 0; }
+:root:not(.phone) body:has(.stage.big.film-on:not([hidden])) .player { left: 0; }

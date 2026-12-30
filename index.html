@@ -1,0 +1,2084 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nightsung</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%232F6B4A'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 22V10l9-2v12'/%3E%3Ccircle cx='10.5' cy='22' r='2.5'/%3E%3Ccircle cx='19.5' cy='20' r='2.5'/%3E%3C/g%3E%3C/svg%3E">
+<script>
+  // The saved choice, or (until one is made) whatever Windows is set to.
+  var THEME_CHOICE = "__MD_THEME__";
+  if (THEME_CHOICE !== "light" && THEME_CHOICE !== "dark") THEME_CHOICE = "";
+  // Dark first: until a choice is saved, the app opens dark like a music player.
+  document.documentElement.dataset.theme = THEME_CHOICE || "dark";
+</script>
+<link rel="stylesheet" media="print" onload="this.media='all'" referrerpolicy="no-referrer"
+      href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+  /* One neutral ramp for the PC and the phone. The covers bring the colour. */
+  :root {
+    color-scheme: light;
+    --bg: #F6F6F4; --side: #EEEEEB; --panel: #FFFFFF; --solid: #FFFFFF; --row: #EDEDEA; --lift: #FFFFFF;
+    --text: #1A1A19; --grey: #62625E; --edge: rgba(0,0,0,.08); --line: rgba(0,0,0,.15);
+    --accent: #1A1A19; --on-accent: #FFFFFF; --accent-text: #1A1A19; --tint: rgba(0,0,0,.07);
+    --shadow: rgba(0,0,0,.14);
+    --warn: rgba(196,120,40,.16); --warn-text: #6B3A10; --good: #2E7D4F; --short: #A66A14;
+    --ctl: 36px;
+    --font: "Figtree", "Segoe UI Variable", "Segoe UI Variable Text", system-ui, sans-serif;
+    --ease: cubic-bezier(.22,1,.36,1);
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #101011; --side: #0A0A0B; --panel: #161617; --solid: #1D1D1F; --row: #212123; --lift: #353538;
+    --text: #F1F1EF; --grey: #A3A39F; --edge: rgba(255,255,255,.07); --line: rgba(255,255,255,.14);
+    --accent: #F1F1EF; --on-accent: #141415; --accent-text: #F1F1EF; --tint: rgba(255,255,255,.09);
+    --shadow: rgba(0,0,0,.5);
+    --warn: rgba(240,179,90,.14); --warn-text: #F0CD98; --good: #6FBF8B; --short: #DDA74F;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { background: var(--bg); }
+  body { margin: 0; min-height: 100vh; color: var(--text); font: 400 15px/1.5 var(--font); }
+  b, strong { font-weight: 600; }
+  h1, h2, h3, p, ul { margin: 0; padding: 0; }
+  ul { list-style: none; }
+  h1 { font-size: 20px; font-weight: 600; }
+  h2 { font-size: 18px; font-weight: 600; }
+  h3 { font-size: 16px; font-weight: 600; }
+  svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6;
+          stroke-linecap: round; stroke-linejoin: round; }
+  .grey { color: var(--grey); font-size: 14px; }
+  .head p:empty { display: none; }
+  .grow { flex: 1; min-width: 0; }
+
+  /* ---- surfaces ---- */
+  .panel { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; }
+
+  /* ---- layout ---- */
+  main { max-width: 1280px; margin: 0 auto; padding: 18px; display: grid; gap: 18px;
+         grid-template-columns: 360px minmax(0, 1fr); align-items: start; }
+  .bar, .notice { grid-column: 1 / -1; }
+  .bar { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 14px; }
+  .logo, .logo img { display: block; width: 32px; height: 32px; }
+  .left { display: grid; grid-template-columns: minmax(0,1fr); gap: 18px; min-width: 0; }
+  .left .panel, .queue { padding: 20px; }
+  .head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: var(--ctl); }
+  .notice { padding: 16px 20px; }
+
+  /* ---- buttons ---- */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--ctl);
+         padding: 0 14px; border-radius: 8px; border: 1px solid var(--edge); background: var(--row);
+         color: var(--text); font: 500 14px/1.2 var(--font); cursor: pointer; text-align: center;
+         transition: background-color 120ms, border-color 120ms, opacity 120ms; }
+  .btn:hover:not(:disabled) { background: var(--lift); border-color: var(--line); }
+  .btn.main:hover:not(:disabled) { background: var(--accent); border-color: transparent; opacity: .88; }
+  .btn:disabled { opacity: .55; cursor: default; }
+  .btn.main { background: var(--accent); border-color: transparent; color: var(--on-accent); font-weight: 600; }
+  .btn.big { width: 100%; min-height: 44px; font-size: 15px; }
+  .btn.round { width: var(--ctl); padding: 0; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .pill, .chip { display: inline-flex; align-items: center; gap: 6px; border-radius: 6px; font-weight: 500;
+                 white-space: nowrap; background: var(--tint); color: var(--accent-text); }
+  .pill { padding: 0 14px 0 10px; min-height: 32px; font-size: 13.5px; }
+  .pill button { display: inline-flex; align-items: center; gap: 6px; margin: -6px -14px -6px -10px; padding: 6px 14px 6px 10px; border: 0;
+                 border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; }
+  .pill button:hover { background: rgba(127, 127, 127, .16); }
+  .chip { padding: 3px 8px; font-size: 13px; }
+  .pill.warn, .chip.warn { background: var(--warn); color: var(--warn-text); }
+  .pill.quiet, .chip.quiet { background: var(--row); color: var(--grey); }
+
+  /* ---- add music ---- */
+  textarea { display: block; width: 100%; min-height: 118px; margin-top: 10px; padding: 12px 14px; resize: vertical;
+             border: 1px solid var(--line); border-radius: 10px; background: var(--row); color: var(--text);
+             font: 400 15px/1.55 var(--font); }
+  textarea::placeholder { color: var(--grey); opacity: 1; }
+  .hint { margin-top: 8px; }
+  .says { margin-top: 10px; font-size: 14.5px; color: var(--accent-text); font-weight: 600; }
+  .says:empty, .rejects:empty { display: none; }
+  .says.warn { color: var(--warn-text); }
+  .rejects { margin-top: 10px; padding: 10px 14px; border-radius: 10px; background: var(--warn);
+             color: var(--warn-text); font-size: 14.5px; }
+  .rejects li + li { margin-top: 6px; }
+  .rejects b { display: block; font-weight: 600; word-break: break-all; }
+  .types { display: flex; align-items: center; gap: 10px; margin: 14px 0; border: 0; padding: 0; min-width: 0; }
+  .types legend { float: left; padding: 0; margin-right: auto; font-weight: 600; }
+  .types label { position: relative; flex: none; }
+  .types input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .types span { display: grid; place-items: center; min-height: var(--ctl); padding: 0 16px; border-radius: 8px;
+                border: 1px solid var(--edge); background: none; color: var(--grey); font-weight: 500; font-size: 14px; }
+  .types input:checked + span { background: var(--row); color: var(--text); border-color: var(--grey); }
+  .types input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* ---- library ---- */
+  .path { margin: 10px 0 8px; padding: 10px 14px; border-radius: 10px; background: var(--row); font-weight: 600;
+          font-size: 14.5px; overflow-wrap: anywhere; }
+  .two { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+  .two .btn { flex: 1 1 auto; }
+  .switch { position: relative; display: flex; align-items: center; gap: 12px; min-height: var(--ctl); cursor: pointer;
+            font-weight: 500; font-size: 15px; }
+  .switch input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
+  .switch i { flex: none; width: 38px; height: 22px; border-radius: 999px; background: var(--line); position: relative;
+              transition: background-color 150ms; }
+  .switch i::after { content: ""; position: absolute; width: 16px; height: 16px; left: 3px; top: 3px; border-radius: 50%;
+                     background: #fff; transition: transform 150ms var(--ease), background-color 150ms; }
+  .switch input:checked + i { background: var(--accent); }
+  .switch input:checked + i::after { transform: translateX(16px); background: var(--on-accent); }
+  .switch input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .engine { display: flex; align-items: center; gap: 12px; }
+  .engine b { display: block; }
+
+  /* ---- queue ---- */
+  .rows { display: grid; gap: 10px; margin-top: 14px; }
+  .row { display: grid; grid-template-columns: 44px minmax(0,1fr) auto; gap: 4px 14px; align-items: center;
+         padding: 14px 16px; border-radius: 12px; background: var(--row); border: 1px solid var(--edge); }
+  .row.new { animation: slidein 250ms var(--ease); }
+  @keyframes slidein { from { opacity: 0; transform: translateY(6px); } }
+  .badge { grid-row: 1; align-self: start; width: 44px; height: 44px; border-radius: 50%; display: grid;
+           place-items: center; background: var(--tint); color: var(--accent-text); }
+  .warned .badge { background: var(--warn); color: var(--warn-text); }
+  .waiting .badge, .cancelled .badge { background: var(--row); color: var(--grey); }
+  .title { font-weight: 600; overflow-wrap: anywhere; }
+  .side { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .why { grid-column: 2 / -1; padding: 9px 14px; margin-top: 6px; border-radius: 10px; background: var(--warn);
+         color: var(--warn-text); font-size: 14.5px; }
+  .meter { grid-column: 2 / -1; height: 6px; margin-top: 8px; border-radius: 99px; background: var(--tint);
+           overflow: hidden; }
+  .meter i { display: block; height: 100%; border-radius: 99px; background: var(--accent); transform: scaleX(0);
+             transform-origin: left; transition: transform 600ms var(--ease); }
+  .meter.unknown i { width: 35%; transform: none; transition: none; animation: glide 1.6s ease-in-out infinite; }
+  @keyframes glide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+  .spin { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .empty { margin-top: 14px; padding: 34px 16px; text-align: center; }
+  .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px;
+          margin-top: 16px; }
+  details { margin-top: 10px; }
+  summary { list-style: none; width: max-content; }
+  summary::-webkit-details-marker { display: none; }
+  #log { margin: 12px 0 0; padding: 14px 16px; max-height: 300px; min-height: 60px; overflow: auto; border-radius: 12px;
+         background: var(--row); font: 13px/1.55 "Cascadia Mono", Consolas, monospace; white-space: pre-wrap;
+         overflow-wrap: anywhere; }
+
+  /* ---- live sort ---- */
+  .live { margin-top: 14px; padding: 14px 16px 16px; border-radius: 12px; background: var(--tint); }
+  .live-top { display: flex; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; }
+  .live-grid { display: grid; grid-template-columns: minmax(0,1.15fr) minmax(0,1fr); gap: 16px; margin-top: 10px; }
+  .label { font-size: 13.5px; font-weight: 600; color: var(--grey); margin-bottom: 8px; }
+  .pile { max-height: 318px; overflow: hidden auto; padding: 4px; margin: -4px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 8px; }
+  .tile { position: relative; overflow: hidden; min-height: 50px; padding: 7px 12px 9px; border-radius: 10px;
+          border: 1px solid var(--edge); background: var(--panel); color: var(--grey); font-size: 14px; line-height: 1.3; }
+  .tile b, .tile small, .card b, .card small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile b { font-weight: 600; }
+  .tile small { font-size: 12.5px; color: var(--grey); }
+  .tile u { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--accent); opacity: 0;
+            transform: scaleX(0); transform-origin: left; transition: transform 600ms var(--ease); }
+  .tile.busy { background: var(--solid); color: var(--text); border-color: var(--line); }
+  .tile.busy u { opacity: 1; }
+  .tile.bad { background: var(--solid); box-shadow: inset 0 0 0 99px var(--warn); color: var(--warn-text); }
+  .tile.bad small { color: inherit; }
+  .more { margin-top: 8px; font-size: 14px; font-weight: 600; color: var(--grey); }
+  .more:empty { display: none; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 8px; align-content: start; }
+  .card { position: relative; display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 0 10px;
+          align-items: center; padding: 10px 12px; border-radius: 10px; background: var(--solid);
+          border: 1px solid var(--edge); font-size: 14px; line-height: 1.3; }
+  .card b, .card small { white-space: normal; overflow-wrap: anywhere; }
+  .card svg { color: var(--accent-text); }
+  .card small { font-size: 12.5px; color: var(--grey); }
+  .card em { font-style: normal; font-weight: 600; font-size: 17px; min-width: 1ch; overflow: hidden; text-align: right; }
+  .card em span { display: inline-block; }
+  .card .newtag { position: absolute; top: -7px; right: 10px; padding: 1px 8px; border-radius: 4px; font-size: 11.5px;
+                  font-weight: 600; background: var(--accent); color: var(--on-accent); }
+  #fly { position: fixed; inset: 0; pointer-events: none; z-index: 30; overflow: hidden; }
+  #fly .tile { position: absolute; margin: 0; background: var(--solid); color: var(--text); }
+  #fly .tile.bad { color: var(--warn-text); }
+
+  /* ---- organize ---- */
+  body:not([data-page="download"]) .for-download, body:not([data-page="organize"]) .for-organize,
+  body:not([data-page="controls"]) .for-controls, body:not([data-page="library"]) .for-library, body:not([data-part="match"]) .part-match,
+  body:not([data-part="gaps"]) .part-gaps, body:not([data-part="clean"]) .part-clean,
+  body:not([data-page="home"]) .for-home, .nothome .is-home, body:not([data-page="health"]) .for-health, body:not([data-page="ask"]) .for-ask, body:not([data-part="twins"]) .part-twins, body:not([data-part="folders"]) .part-folders,
+  body:not([data-part="smart"]) .part-smart, body:not([data-part="lost"]) .part-lost, body:not([data-part="lyrics"]) .part-lyrics, body:not([data-part="new"]) .part-new, body:not([data-part="later"]) .part-later, body:not([data-part="assist"]) .part-assist, .notassist .is-assist, .nomore .is-more, .notnew .is-new, .notlatest .is-latest,
+  .old .since-update, .nolib .for-library, .nolib [data-go="library"], .nolib .newer { display: none !important; }
+  .tabs { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--row); }
+  .tabs button { min-height: calc(var(--ctl) - 6px); padding: 0 14px; border: 0; border-radius: 7px; background: none; color: var(--grey);
+                 font: 500 14px/1.2 var(--font); cursor: pointer; transition: background-color 120ms, color 120ms; }
+  .tabs button:hover { color: var(--text); }
+  .tabs button[aria-current], .tabs button[aria-pressed="true"] { background: var(--lift); color: var(--text); }
+  .datafile { display: flex; align-items: center; gap: 10px; margin: 12px 0 0; padding: 8px 8px 8px 14px; border-radius: 10px;
+              background: var(--row); font-size: 14.5px; overflow-wrap: anywhere; }
+  .stack { display: grid; gap: 10px; margin-top: 14px; }
+  .stack .btn { width: 100%; }
+  .help { margin-top: 14px; font-size: 14.5px; }
+  .help summary, .group summary { cursor: pointer; display: flex; align-items: center; width: auto; }
+  .help summary { min-height: 44px; font-weight: 600; }
+  .help ol { margin: 4px 0 0; padding-left: 22px; }
+  .help li + li { margin-top: 6px; }
+  .turn { transition: transform 200ms var(--ease); }
+  [open] > summary .turn { transform: rotate(180deg); }
+  .result { display: grid; grid-template-columns: 44px minmax(0,1fr); gap: 4px 14px; align-items: center; margin-top: 14px;
+            padding: 18px; border-radius: 12px; background: var(--tint); }
+  .result h3 { font-size: 22px; line-height: 1.25; }
+  .result .badge { background: var(--solid); grid-row: 1 / 3; }
+  .result .meter { grid-column: 1 / -1; background: var(--solid); margin-top: 12px; }
+  .groups { display: grid; gap: 10px; margin-top: 10px; }
+  .group { margin: 0; border-radius: 12px; background: var(--row); border: 1px solid var(--edge); }
+  .group summary { gap: 14px; padding: 12px 16px; min-height: 60px; border-radius: 12px; }
+  .group b { display: block; }
+  .group .in { padding: 0 16px 14px; }
+  .songs { max-height: 420px; overflow: auto; margin-top: 10px; }
+  .songs li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 9px 2px; border-top: 1px solid var(--line); }
+  .songs li > div { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+  .songs b { font-weight: 600; }
+  .songs .acts { display: flex; flex-wrap: wrap; flex: none; gap: 8px; }
+
+  .right { display: grid; gap: 18px; min-width: 0; }
+  .parts { grid-column: 1 / -1; display: flex; }
+  .tabs button:disabled { opacity: .6; cursor: default; }
+
+  /* ---- choices ---- */
+  select, input[type="text"], input[type="search"] { min-height: var(--ctl); max-width: 100%; padding: 0 12px; border: 1px solid var(--line);
+           border-radius: 8px; background: var(--row); color: var(--text); font: 400 14px/1.3 var(--font); }
+  select { font-weight: 500; cursor: pointer; appearance: none; padding-right: 34px; background-repeat: no-repeat;
+           background-position: right 12px center; background-size: 16px;
+           background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23868683' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9.5 6 6 6-6'/%3E%3C/svg%3E"); }
+  select:disabled { opacity: .55; cursor: default; }
+  option { background: var(--solid); color: var(--text); }
+  input::placeholder { color: var(--grey); opacity: 1; }
+  input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
+  .choices { margin-top: 22px; }
+  .choices h3 { margin-bottom: 4px; }
+  .set { display: flex; align-items: center; gap: 8px 18px; min-height: 60px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .set.pickone select { max-width: 42%; }      /* a long choice never squeezes the words beside it */
+  h3 + .set, .set:first-child { border-top: 0; }
+  label.set { cursor: pointer; }
+  .set b { display: block; font-weight: 600; font-size: 15px; }
+  .set .grey { display: block; font-size: 14px; }
+  .set .grey:empty { display: none; }
+  .seg { margin-top: 12px; }
+  .seg button { flex: 1; padding: 0 8px; }
+  .choice, .tick { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; font-size: 15px; overflow-wrap: anywhere; }
+  .choice input, .tick input { flex: none; width: 20px; height: 20px; margin: 0; cursor: pointer; }
+  .tick { font-weight: 600; font-size: 14.5px; }
+  .ticks { display: flex; flex-wrap: wrap; gap: 0 11px; margin: 8px 0 10px; }
+  .ticks .tick { gap: 7px; }
+  .wide { width: 100%; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .chips .btn { padding: 0 14px; font-size: 14px; }
+  .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-bottom: 4px; }
+  .head + .tools { margin-top: 14px; }
+  .tools .find { flex: 1 1 180px; min-width: 0; }
+  .note { margin-top: 6px; }
+  .songs li > .tick { margin: -9px 0; }
+  .songs .tick + div { flex-basis: 200px; }
+  .wait { margin-top: 14px; padding: 12px 16px; border-radius: 10px; background: var(--warn); color: var(--warn-text); font-size: 14.5px; }
+
+  /* ---- how far along ---- */
+  .pace-top { display: flex; align-items: center; gap: 16px; }
+  .pace-top > b { font-size: 28px; line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 2.2ch; }
+  .pace-top strong { display: block; font-size: 17px; font-weight: 600; }
+  .pace .meter { background: var(--solid); height: 8px; margin-top: 12px; }
+  .facts { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; margin: 12px 0 0; }
+  .facts div { min-width: 0; }
+  .facts dt { font-size: 13.5px; color: var(--grey); }
+  .facts dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .pace ul { margin-top: 6px; }
+  .pace li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; padding: 8px 2px 0; font-size: 14.5px; }
+  .pace li .grow { flex: 1 1 180px; }
+  .pace li b { font-weight: 600; margin-right: 8px; }
+  .pace li small { font-size: 13.5px; color: var(--grey); }
+  .pace li .what { font-size: 13.5px; font-weight: 600; color: var(--grey); font-variant-numeric: tabular-nums; }
+  .pace li .meter { flex: 1 0 100%; height: 4px; margin-top: 4px; }
+  .pickbox { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+  .pickbox input { flex: 1 1 240px; min-width: 0; }
+  a.btn { text-decoration: none; }
+  .said { grid-column: 2 / -1; margin: 0; }
+  .said summary { cursor: pointer; min-height: 32px; text-decoration: underline; text-underline-offset: 3px; }
+  .said p { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13.5px; }
+
+  .map { margin: 10px 0 0; padding: 12px 16px; border-radius: 10px; background: var(--row); overflow-x: auto;
+         font: 13.5px/1.6 "Cascadia Mono", Consolas, monospace; }
+  .befores { display: grid; gap: 10px; margin-top: 12px; }
+  .befores li { display: grid; gap: 8px; padding: 12px 14px; border-radius: 10px; background: var(--row); border: 1px solid var(--edge); }
+  .befores li > div { display: grid; grid-template-columns: 78px minmax(0,1fr); gap: 12px; align-items: baseline; overflow-wrap: anywhere; font-size: 14.5px; }
+  .befores .chip { justify-content: center; }
+
+  /* ---- over everything ---- */
+  #toast { position: fixed; left: 50%; bottom: 22px; translate: -50% 0; z-index: 40; max-width: min(560px, 92vw);
+           padding: 12px 20px; border-radius: 12px; background: var(--solid); border: 1px solid var(--line);
+           box-shadow: 0 8px 24px var(--shadow); font-weight: 500; font-size: 14px; animation: slidein 250ms var(--ease); }
+  dialog { border: 1px solid var(--edge); border-radius: 16px; padding: 24px; max-width: 420px; background: var(--solid);
+           color: var(--text); font: inherit; box-shadow: 0 12px 40px var(--shadow); }
+  dialog::backdrop { background: rgba(0,0,0,.55); }
+  dialog h2 { margin-bottom: 6px; }
+  a.btn { text-decoration: none; }
+  .starter { margin: 16px 0 12px; }
+  #closed { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; text-align: center; gap: 8px;
+            padding: 24px; background: var(--bg); }
+
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 350ms; }
+  .fading, .fading * { transition: background-color 350ms, color 350ms, border-color 350ms !important; }
+
+  @media (min-width: 621px) and (max-width: 1040px) {
+    .bar h1 { font-size: 0; min-width: 0; }
+    .bar .tabs { flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+    .bar .tabs button { flex: none; padding: 0 10px; }
+  }
+  @media (max-width: 860px) {
+    main { grid-template-columns: minmax(0,1fr); padding: 12px; gap: 12px; }
+    .left { gap: 12px; }
+  }
+  @media (max-width: 620px) {
+    .left .panel, .queue { padding: 16px; }
+    .bar { flex-wrap: wrap; }
+    .bar h1 { min-width: max-content; }
+    .tabs { order: 9; flex: 1 0 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+    .tabs button { flex: 1 0 auto; padding: 0 12px; }
+    .parts { min-width: 0; }
+    .set.pickone { flex-wrap: wrap; }
+    .set.pickone select { width: 100%; max-width: none; }
+    .facts { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .right { gap: 12px; }
+    .why, .pickbox, .said { grid-column: 1 / -1; }
+    .songs .acts { flex: 1 0 100%; }
+    .row { grid-template-columns: 44px minmax(0,1fr); }
+    .side { grid-column: 2; justify-content: flex-start; margin-top: 6px; }
+    .live-grid { grid-template-columns: minmax(0,1fr); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
+      animation: none !important; transition: none !important; }
+    .meter.unknown i { width: 100%; opacity: .45; }
+  }
+</style>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="library.css">
+<link rel="stylesheet" href="more.css">
+<link rel="stylesheet" href="latest.css">
+<link rel="stylesheet" href="assist.css">
+<link rel="stylesheet" href="tasks.css">
+<link rel="stylesheet" href="home.css">
+<link rel="stylesheet" href="musicapp.css">
+<link rel="stylesheet" href="sonora.css">
+<link rel="stylesheet" href="nowplaying.css">
+<link rel="stylesheet" href="scdl.css">
+<link rel="stylesheet" href="profile.css">
+<link rel="stylesheet" href="support.css">
+<link rel="stylesheet" href="activity.css">
+<link rel="stylesheet" href="livesort.css">
+<link rel="stylesheet" href="get.css">
+<link rel="stylesheet" href="joined.css">
+<link rel="stylesheet" href="failed.css">
+<link rel="stylesheet" href="offers.css">
+<link rel="stylesheet" href="quick.css">
+<link rel="stylesheet" href="colours.css">
+<link rel="stylesheet" href="recap.css">
+<link rel="stylesheet" href="casting.css">
+</head>
+<body data-page="download" data-part="match" class="nomore notnew notlatest notassist nothome">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-note" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 2.8 19.5h18.4Z"/><path d="M12 10v4M12 16.8v.2"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></symbol>
+  <symbol id="i-spin" viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 1 1-8.5 8.5"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 18V6.5a1.5 1.5 0 0 1 1.5-1.5h4l2 2.5h8A1.5 1.5 0 0 1 20.5 9v9a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18Z"/></symbol>
+  <symbol id="i-paste" viewBox="0 0 24 24"><rect x="6" y="5" width="12" height="15.5" rx="2"/><path d="M9.5 5a2.5 2.5 0 0 1 5 0v1.5h-5Z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5Z"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9.5 6 6 6-6"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 6v12M15.5 6v12" stroke-width="3"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M6 6v12l9-6Z"/><path d="M18 6v12"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M18 6v12l-9-6Z"/><path d="M6 6v12"/></symbol>
+  <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M4 7h3.5c4.5 0 4.5 10 9 10H20M4 17h3.5c1.6 0 2.6-1.2 3.4-2.7M13 9.7c.8-1.5 1.8-2.7 3.5-2.7H20"/><path d="m17.5 4.5 2.5 2.5-2.5 2.5M17.5 14.5 20 17l-2.5 2.5"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M5 12V9.5A2.5 2.5 0 0 1 7.500 7H18M19 12v2.500A2.500 2.500 0 0 1 16.500 17H6"/><path d="m15.500 4.500 2.500 2.500-2.500 2.500M8.500 14.500 6 17l2.500 2.500"/></symbol>
+  <symbol id="i-once" viewBox="0 0 24 24"><path d="M5 12V9.5A2.5 2.5 0 0 1 7.5 7H18M19 12v2.5a2.5 2.5 0 0 1-2.5 2.5H6"/><path d="m15.5 4.5 2.5 2.5-2.5 2.5M8.5 14.5 6 17l2.5 2.5M11 11l1.200-.8V14"/></symbol>
+  <symbol id="i-loud" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500Z"/><path d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></symbol>
+  <symbol id="i-quiet" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500Z"/><path d="m16 9.500 5 5M21 9.500l-5 5"/></symbol>
+  <symbol id="i-film" viewBox="0 0 24 24"><rect x="3.500" y="5" width="17" height="14" rx="3"/><path d="m10.300 9.200 4.700 2.800-4.700 2.800Z"/></symbol>
+  <symbol id="i-grow" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></symbol>
+  <symbol id="i-shrink" viewBox="0 0 24 24"><path d="M20 10h-6V4M14 10l6.500-6.500M4 14h6v6M10 14l-6.500 6.500"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V5.500A1.500 1.500 0 0 1 5.500 4H9M15 4h3.500A1.500 1.500 0 0 1 20 5.500V9M20 15v3.500a1.500 1.500 0 0 1-1.500 1.500H15M9 20H5.500A1.500 1.500 0 0 1 4 18.500V15"/></symbol>
+  <symbol id="i-cross" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6.500" height="6.500" rx="1.800"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.800"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.800"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="1.800"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><rect x="4" y="5" width="4" height="4" rx="1"/><rect x="4" y="15" width="4" height="4" rx="1"/><path d="M12 7h8M12 17h8"/></symbol>
+  <symbol id="i-lines" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><path d="M5.500 12h.01M12 12h.01M18.500 12h.01" stroke-width="3"/></symbol>
+  <symbol id="i-disc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.5"/></symbol>
+  <symbol id="i-queue" viewBox="0 0 24 24"><path d="M4 6h11M4 11h11M4 16h7"/><path d="M16 14v6l5-3Z"/></symbol>
+  <symbol id="i-words" viewBox="0 0 24 24"><path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-7L8 20v-3.5H5A1.5 1.5 0 0 1 3.5 15V7A1.5 1.5 0 0 1 5 5.5Z"/><path d="M8 10h8M8 13h5"/></symbol>
+  <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></symbol>
+  <symbol id="i-wand" viewBox="0 0 24 24"><path d="m4 20 11-11M13.5 7.5l3 3"/><path d="M18 3v3M16.5 4.5h3M20 10v2M19 11h2M9 3v2M8 4h2"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M5 19l1-4L16 5l3 3L9 18Z"/></symbol>
+  <symbol id="i-bin" viewBox="0 0 24 24"><path d="M5 7h14M10 4h4M7 7l1 13h8l1-13"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+  <symbol id="i-again" viewBox="0 0 24 24"><path d="M19.500 11A7.500 7.500 0 1 0 18 16.500M19.500 5v6h-6"/></symbol>
+  <symbol id="i-fwd10" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.400-5.700"/><path d="M18.500 2.500v4h-4"/><text x="12" y="15.400" text-anchor="middle" font-size="8" font-weight="700" font-family="system-ui, sans-serif" fill="currentColor" stroke="none">10</text></symbol>
+  <symbol id="i-rew10" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.400-5.700"/><path d="M5.500 2.500v4h4"/><text x="12" y="15.400" text-anchor="middle" font-size="8" font-weight="700" font-family="system-ui, sans-serif" fill="currentColor" stroke="none">10</text></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4.500 10.500 12 4.500l7.500 6V19a1 1 0 0 1-1 1H14v-5.500h-4V20H5.500a1 1 0 0 1-1-1Z"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.500a4.500 4.500 0 0 1-.4-8.980 6 6 0 0 1 11.500 1.600A3.800 3.800 0 0 1 17.500 18.500z"/></symbol>
+  <symbol id="i-drive" viewBox="0 0 24 24"><rect x="7" y="8.500" width="10" height="12" rx="2"/><path d="M9 8.500V4h6v4.500M10.500 6h.01M13.500 6h.01"/></symbol>
+  <symbol id="i-mini" viewBox="0 0 24 24"><rect x="3.500" y="5" width="17" height="14" rx="2.500"/><rect x="11.500" y="11.500" width="7" height="5" rx="1.200"/></symbol>
+  <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></symbol>
+  <symbol id="i-pie" viewBox="0 0 24 24"><path d="M12 3.500V12h8.500A8.500 8.500 0 1 1 12 3.500Z"/><path d="M15 3.900A8.500 8.500 0 0 1 20.100 9H15Z"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M4 12h2M8 8v8M12 5v14M16 9v6M20 11v2"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20S4 15 4 9.200A4.200 4.200 0 0 1 12 7a4.200 4.200 0 0 1 8 2.200C20 15 12 20 12 20Z"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M11 4l1.800 5.200L18 11l-5.200 1.800L11 18l-1.800-5.200L4 11l5.200-1.800ZM18.500 16l.8 2.200 2.200.8-2.200.8-.8 2.200-.8-2.200-2.200-.8 2.200-.8Z"/></symbol>
+  <symbol id="i-look" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></symbol>
+  <symbol id="i-leave" viewBox="0 0 24 24"><path d="M9 4.500V9H4.500M15 4.500V9h4.500M19.500 15H15v4.500M4.500 15H9v4.500"/></symbol>
+  <symbol id="i-cast" viewBox="0 0 24 24"><path d="M4 8V6.500A1.500 1.500 0 0 1 5.500 5h13A1.500 1.500 0 0 1 20 6.500v11a1.500 1.500 0 0 1-1.500 1.500H14"/><path d="M4 12a7 7 0 0 1 7 7M4 15.500A3.500 3.500 0 0 1 7.500 19M4 19h.01"/></symbol>
+  <symbol id="i-singer" viewBox="0 0 24 24"><circle cx="15" cy="8.500" r="4.500"/><path d="m11 11.500-6 6.200a1.200 1.200 0 0 0 1.700 1.700L13 13.200M11.200 6.300l6 6"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="4" width="6" height="10" rx="3"/><path d="M6 12a6 6 0 0 0 12 0M12 18v2"/></symbol>
+  <symbol id="i-pic" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="3"/><circle cx="9" cy="10" r="1.500"/><path d="m5 17 5-4 3 2 3-3 3 3"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 8h7M17 8h3M4 16h3M13 16h7"/><circle cx="14" cy="8" r="2.500"/><circle cx="10" cy="16" r="2.500"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="11" rx="2.500"/><path d="M16 8V6.500A1.500 1.500 0 0 0 14.500 5h-8A1.500 1.500 0 0 0 5 6.500v8A1.500 1.500 0 0 0 6.500 16H8"/></symbol>
+  <filter id="liquid" x="-15%" y="-40%" width="130%" height="180%"><feTurbulence type="fractalNoise" baseFrequency="0.008 0.03" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="0" xChannelSelector="R" yChannelSelector="G"/></filter>
+</defs></svg>
+
+<main>
+  <header class="bar panel">
+    <span class="logo"><img src="icon.svg" alt="" width="32" height="32"></span>
+    <h1 class="grow">Nightsung</h1>
+    <nav class="tabs" aria-label="Pages">
+      <button type="button" data-go="home" class="is-home"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg><span>Home</span></button>
+      <button type="button" data-lib="search" class="side-only lib-side"><svg class="i" aria-hidden="true"><use href="#i-look"/></svg><span>Search</span></button>
+      <button type="button" data-go="activity" class="side-only is-more"><svg class="i" aria-hidden="true"><use href="#i-pulse"/></svg><span>Activity</span></button>
+      <p class="side-label side-only lib-side" aria-hidden="true">Library</p>
+      <button type="button" data-lib="songs" class="side-only lib-side"><svg class="i" aria-hidden="true"><use href="#i-note"/></svg><span>Songs</span></button>
+      <button type="button" data-lib="albums" class="side-only lib-side"><svg class="i" aria-hidden="true"><use href="#i-disc"/></svg><span>Albums</span></button>
+      <button type="button" data-lib="artists" class="side-only lib-side"><svg class="i" aria-hidden="true"><use href="#i-person"/></svg><span>Artists</span></button>
+      <button type="button" data-lib="lists" class="side-only lib-side"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg><span>Playlists</span></button>
+      <p class="side-label side-only" aria-hidden="true">Tools</p>
+      <button type="button" data-go="download" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg><span>Download</span></button>
+      <button type="button" data-go="library" class="side-hide"><svg class="i" aria-hidden="true"><use href="#i-grid"/></svg><span>Library</span></button>
+      <button type="button" data-go="organize"><svg class="i" aria-hidden="true"><use href="#i-folder"/></svg><span>Organize</span></button>
+      <button type="button" data-go="health" class="is-more"><svg class="i" aria-hidden="true"><use href="#i-pie"/></svg><span>Health</span></button>
+      <button type="button" data-go="ask" class="is-more"><svg class="i" aria-hidden="true"><use href="#i-spark"/></svg><span>Ask AI</span></button>
+      <button type="button" data-go="controls" class="since-update"><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg><span>Settings</span></button>
+      <div class="side-lists side-only lib-side" id="sideLists" hidden></div>
+    </nav>
+    <span class="pill quiet" id="pill" role="status"></span>
+    <button class="btn round" id="themeBtn" type="button"></button>
+    <a class="btn main" data-start href="start-music-downloader:" hidden><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Start</a>
+  </header>
+
+  <div class="notice panel" id="offline" role="alert" hidden>
+    <b id="offlineTitle">Nightsung has closed.</b><br>
+    <span id="offlineText">Click Start to open it again in a new window.</span>
+  </div>
+
+  <div class="notice panel" id="oldNote" role="status" hidden>
+    <b>Nightsung has been updated.</b><br>
+    What's running is still the version from before. Close it here, then open it again to get the new features.
+    <button class="btn" id="oldClose" type="button" style="margin-top:10px">Close it</button>
+  </div>
+
+  <div class="parts for-organize since-update"><nav class="tabs" aria-label="Organize">
+    <button type="button" data-part-go="assist" class="is-assist">Assistant<span class="dot" id="assistDot" hidden></span></button>
+    <button type="button" data-part-go="match" aria-current="page">Music match</button>
+    <button type="button" data-part-go="gaps">Incomplete</button>
+    <button type="button" data-part-go="clean">Clean up</button>
+    <button type="button" data-part-go="twins" class="is-more">Duplicates</button>
+    <button type="button" data-part-go="folders" class="is-more">Folder check-up</button>
+    <button type="button" data-part-go="smart" class="is-more">Smart sort</button>
+    <button type="button" data-part-go="lost" class="is-more">Unreleased</button>
+    <button type="button" data-part-go="lyrics" class="is-more">Lyrics</button>
+    <button type="button" data-part-go="new" class="is-new">New releases<span class="count" id="newCount" hidden></span></button>
+    <button type="button" data-part-go="later" class="is-latest">To review<span class="count" id="laterCount" hidden></span></button>
+  </nav></div>
+
+  <section class="lib panel for-library" id="libPage" aria-labelledby="libTitle">
+    <div class="head">
+      <button class="btn round" id="libBack" type="button" title="Back" aria-label="Back" hidden><svg class="i" aria-hidden="true"><use href="#i-back"/></svg></button>
+      <div class="art lib-cover" id="libCover" aria-hidden="true" hidden></div>
+      <div class="grow"><p class="lib-kind" id="libKind"></p><h2 id="libTitle">Your music</h2><p class="grey" id="libLine" role="status"></p></div>
+      <div class="lib-acts">
+        <button class="btn main" id="libPlay" type="button"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Play</button>
+        <button class="btn" id="libMix" type="button" title="Shuffle"><svg class="i" aria-hidden="true"><use href="#i-shuffle"/></svg>Shuffle</button>
+        <button class="btn round" id="libAgain" type="button" title="Refresh" aria-label="Refresh"><svg class="i" aria-hidden="true"><use href="#i-again"/></svg></button>
+      </div>
+    </div>
+    <div class="lib-tools">
+      <div class="tabs" role="group" aria-label="Show">
+        <button type="button" data-group="songs">Songs</button>
+        <button type="button" data-group="albums">Albums</button>
+        <button type="button" data-group="artists">Artists</button>
+      </div>
+      <div class="tabs kinds" id="libKinds" role="group" aria-label="Which releases" hidden>
+        <button type="button" data-kind="all">All</button>
+        <button type="button" data-kind="Albums">Albums</button>
+        <button type="button" data-kind="EPs">EPs</button>
+        <button type="button" data-kind="Singles">Singles</button>
+      </div>
+      <input class="find" type="search" id="libFind" placeholder="Search your music" aria-label="Search your music" spellcheck="false" autocomplete="off">
+      <button class="btn only" id="libOnly" type="button" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-film"/></svg>Music video</button>
+      <button class="btn only is-home" id="libLiked" type="button" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-heart"/></svg>Liked</button>
+      <button class="btn is-home" id="libWords" type="button" title="Find a song by the words in it"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg>Find by words</button>
+      <select id="libSort" aria-label="Sort by"><option value="artist">By artist</option><option value="title">By title</option><option value="album">By album</option><option value="year">Newest first</option><option value="long">Longest first</option></select>
+      <label class="sizer" id="libSizer">Size <input type="range" class="line" id="libSize" min="110" max="300" step="2" aria-label="Size of the pictures"></label>
+      <div class="tabs looks" role="group" aria-label="Look">
+        <button type="button" data-look="list" title="List" aria-label="List"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg></button>
+        <button type="button" data-look="compact" title="Details" aria-label="Details"><svg class="i" aria-hidden="true"><use href="#i-lines"/></svg></button>
+        <button type="button" data-look="grid" title="Pictures" aria-label="Pictures"><svg class="i" aria-hidden="true"><use href="#i-grid"/></svg></button>
+      </div>
+    </div>
+    <div class="lib-head" id="libHead" hidden><div class="row"></div></div>
+    <div class="lib-browse" id="libBrowse" hidden></div>
+    <div class="lib-lists" id="libLists" hidden></div>
+    <div class="empty grey" id="libEmpty"><p id="libNone"></p></div>
+    <div class="lib-box" id="libBox" hidden><div class="lib-space" id="libSpace"></div></div>
+    <div class="lib-artist" id="libArtist" hidden></div>
+  </section>
+
+  <div class="left">
+    <section class="panel for-controls" aria-labelledby="presetTitle">
+      <h2 id="presetTitle">How much by itself?</h2>
+      <div class="tabs seg" id="presets" role="group" aria-labelledby="presetTitle">
+        <button type="button" data-preset="auto" class="needs-app">Automatic</button>
+        <button type="button" data-preset="manual" class="needs-app">Ask me</button>
+        <button type="button" data-preset="own">My mix</button>
+      </div>
+      <p class="grey hint" id="presetWords"></p>
+    </section>
+
+    <section class="panel for-organize part-gaps" aria-labelledby="artistTitle">
+      <h2 id="artistTitle"><label for="artist">Check an artist</label></h2>
+      <input class="wide needs-app" type="text" id="artist" list="artistNames" spellcheck="false" autocomplete="off" style="margin-top:12px"
+             placeholder="Name or Spotify link">
+      <datalist id="artistNames"></datalist>
+      <div class="ticks" id="kinds" role="group" aria-label="What to check">
+        <label class="tick"><input type="checkbox" id="kindsAll" checked><span>All</span></label>
+        <label class="tick"><input type="checkbox" value="Albums" checked><span>Albums</span></label>
+        <label class="tick"><input type="checkbox" value="EPs" checked><span>EPs</span></label>
+        <label class="tick"><input type="checkbox" value="Singles" checked><span>Singles</span></label>
+      </div>
+      <button class="btn main big needs-app" id="artistBtn" type="button">Check</button>
+      <p class="says warn" id="artistMsg" role="status"></p>
+      <div id="others" hidden><p class="grey hint">Not the right artist? Try:</p><div class="chips" id="othersList"></div></div>
+      <div class="stack"><button class="btn needs-app" id="gapsBtn" type="button">Find artists with gaps</button></div>
+      <p class="grey hint" id="gapsMsg">Looks through your folders for skipped track numbers.</p>
+    </section>
+
+    <section class="panel for-organize part-clean newer" aria-labelledby="foldersTitle">
+      <h2 id="foldersTitle">Folders</h2>
+      <div id="folderRows" style="margin-top:4px"></div>
+      <pre class="map" id="folderMap"></pre>
+      <button class="btn needs-app" id="arrangeBtn" type="button" style="width:100%;margin-top:12px">Compare before and after</button>
+      <p class="grey hint">New downloads are filed like this. Music you have only moves if you say so.</p>
+    </section>
+
+    <section class="panel for-organize part-clean" aria-labelledby="namesTitle">
+      <h2 id="namesTitle">File names</h2>
+      <div id="styles" role="radiogroup" aria-labelledby="namesTitle" style="margin-top:8px"></div>
+      <div id="ownBox" hidden>
+        <input class="wide needs-app" type="text" id="ownStyle" spellcheck="false" autocomplete="off" aria-label="My own file name style">
+        <div class="chips" id="ownParts">
+          <button class="btn" type="button" data-part="track">+ Number</button><button class="btn" type="button" data-part="title">+ Title</button>
+          <button class="btn" type="button" data-part="artist">+ Artist</button><button class="btn" type="button" data-part="album">+ Album</button>
+        </div>
+        <p class="says" id="ownExample" role="status"></p>
+      </div>
+      <p class="grey hint">New downloads use this too. Songs you have only change if you tick them.</p>
+    </section>
+
+    <section class="panel for-organize part-clean" aria-labelledby="tidyTitle">
+      <h2 id="tidyTitle">Tidy titles</h2>
+      <div id="tidyRows"></div>
+    </section>
+
+    <section class="panel for-organize part-match" aria-labelledby="spotTitle">
+      <div class="head"><h2 id="spotTitle"><label for="spotLinks">My Spotify</label></h2></div>
+      <textarea id="spotLinks" spellcheck="false" autocomplete="off" aria-describedby="spotHint"
+                placeholder="https://open.spotify.com/playlist/…"></textarea>
+      <p class="grey hint" id="spotHint">One link per line: public playlists, albums or songs. They're remembered for next time.</p>
+      <div class="datafile" id="dataFile" hidden><span class="grow" id="dataFileName"></span>
+        <button class="btn" id="dataFileRemove" type="button">Remove</button></div>
+      <p class="says warn" id="spotMsg" role="status"></p>
+      <ul class="rejects" id="spotRejects" role="alert"></ul>
+      <div class="stack">
+        <button class="btn main big" id="compareBtn" type="button">Compare</button>
+        <button class="btn pc-only" id="dataFileBtn" type="button">Use my Spotify data file…</button>
+      </div>
+      <details class="help">
+        <summary><span class="grow">How do I add my Liked Songs?</span><svg class="i turn" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+        <p>Liked Songs are private, so they need one of these:</p>
+        <ol>
+          <li>In Spotify on your computer, open Liked Songs, press Ctrl+A, right-click and choose Add to playlist, New playlist. Make it public, then paste its link above.</li>
+          <li class="pc-only">Or on Spotify's website, open Account, then Privacy, and ask for your account data. When the .zip file arrives by email, click Use my Spotify data file.</li>
+        </ol>
+      </details>
+    </section>
+
+    <section class="panel for-download" aria-labelledby="addTitle">
+      <div class="head"><h2 class="grow" id="addTitle"><label for="links">Add music</label></h2>
+        <button class="btn" id="pasteBtn" type="button"><svg class="i" aria-hidden="true"><use href="#i-paste"/></svg>Paste</button></div>
+      <textarea id="links" spellcheck="false" autocomplete="off" aria-describedby="linkHint"
+                placeholder="https://open.spotify.com/album/…"></textarea>
+      <p class="grey hint" id="linkHint">One Spotify link per line: songs, albums, playlists or artists.</p>
+      <p class="says" id="linkCheck" aria-live="polite"></p>
+      <fieldset class="types"><legend>File type</legend>
+        <label title="Plays on every device"><input type="radio" name="fmt" value="mp3" checked><span>MP3</span></label>
+        <label title="Good for iPhone and Apple Music"><input type="radio" name="fmt" value="m4a"><span>M4A</span></label>
+      </fieldset>
+      <label class="switch since-update" style="margin-bottom:12px"><input type="checkbox" id="alsoVideos" role="switch" class="needs-app"><i></i>
+        <span>Also get the music videos</span></label>
+      <button class="btn main big" id="addBtn" type="button">Add to queue</button>
+      <p class="says" id="msg" role="status"></p>
+      <ul class="rejects" id="rejects" role="alert"></ul>
+    </section>
+
+    <section class="panel" aria-labelledby="libTitle">
+      <h2 id="libTitle">Music library</h2>
+      <p class="path" id="folder">…</p>
+      <p class="grey" id="autoSortHint"></p>
+      <div class="two pc-only">
+        <button class="btn" id="changeBtn" type="button">Change folder…</button>
+        <button class="btn" id="openBtn" type="button">Open</button>
+      </div>
+      <label class="switch" style="margin-top:10px"><input type="checkbox" id="autoSort" role="switch" checked><i></i>
+        <span id="autoSortWords">File into my library automatically</span></label>
+    </section>
+
+    <section class="panel" aria-labelledby="engTitle">
+      <div class="engine">
+        <div class="grow"><b id="engTitle">Download engine</b><span class="grey" id="engNote"></span></div>
+        <button class="btn pc-only" id="engBtn" type="button">Update</button>
+      </div>
+      <p class="says" id="engMsg" role="status"></p>
+    </section>
+  </div>
+
+  <div class="right">
+  <section class="queue panel for-controls" aria-labelledby="controlsTitle">
+    <div class="head"><div class="grow"><h2 id="controlsTitle">Settings</h2><p class="grey">Changes save by themselves</p></div></div>
+    <div id="controlRows"></div>
+  </section>
+
+  <section class="queue panel for-organize part-gaps" aria-labelledby="releasesTitle">
+    <div class="head"><div class="grow"><h2 id="releasesTitle">Incomplete releases</h2><p class="grey" id="releasesLine" role="status"></p></div>
+      <div class="tabs looks" id="relLooks" role="group" aria-label="Look" hidden>
+        <button type="button" data-rel-look="grid" title="Grid" aria-label="Grid"><svg class="i" aria-hidden="true"><use href="#i-grid"/></svg></button>
+        <button type="button" data-rel-look="list" title="List" aria-label="List"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg></button>
+      </div></div>
+    <p class="empty grey" id="releasesEmpty">Pick an artist to see which albums, EPs and singles aren't complete, or look for artists with gaps. Nothing on your PC is moved or changed.</p>
+    <div class="meter unknown" id="releasesMeter" role="progressbar" aria-label="Checking" hidden><i></i></div>
+    <p class="why" id="releasesError" hidden></p>
+    <p class="wait" id="releasesNote" hidden></p>
+    <p class="empty" id="releasesGood" hidden></p>
+    <div class="groups" id="releaseGroups" hidden></div>
+    <div id="releaseGrid" hidden><div class="rel-top"><span class="grey" id="relGridLine"></span><button class="btn main needs-app" id="relGetAll" type="button" hidden></button></div><div class="rel-grid" id="relBoxes"></div></div>
+    <div class="groups" id="gapGroups" hidden></div>
+  </section>
+
+  <section class="queue panel for-organize part-clean" id="arrangeBox" aria-labelledby="arrangeTitle" hidden>
+    <div class="head"><div class="grow"><h2 id="arrangeTitle">Folders, before and after</h2><p class="grey" id="arrangeLine" role="status"></p></div>
+      <button class="btn round" id="arrangeClose" type="button" title="Close" aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-cross"/></svg></button></div>
+    <ul class="befores" id="arrangeSample"></ul>
+    <div class="groups" id="arrangeGroups"></div>
+  </section>
+
+  <section class="queue panel for-organize part-clean" aria-labelledby="cleanTitle">
+    <div class="head"><div class="grow"><h2 id="cleanTitle">Clean up</h2><p class="grey" id="cleanLine" role="status"></p></div>
+      <button class="btn needs-app" id="undoBtn" type="button" hidden>Undo</button>
+      <button class="btn main needs-app" id="scanBtn" type="button">Scan my library</button></div>
+    <div class="meter unknown" id="cleanMeter" role="progressbar" aria-label="Working" hidden><i></i></div>
+    <p class="why" id="cleanError" hidden></p>
+    <p class="wait" id="cleanStale" hidden>Your choices changed. Scan again to use them.</p>
+    <p class="empty grey" id="cleanEmpty">A scan checks every song's name, title and folder, and lists what could be tidier. You review it, tick what you like, and only that changes. You can undo it.</p>
+    <p class="empty" id="cleanGood" hidden>Everything is tidy.</p>
+    <div class="groups" id="cleanGroups" hidden></div>
+  </section>
+
+  <section class="queue panel for-download" id="heldBox" aria-labelledby="heldTitle" hidden>
+    <div class="head"><div class="grow"><h2 id="heldTitle">Waiting for your OK</h2><p class="grey" id="heldLine" role="status"></p></div>
+      <button class="btn main" id="heldAll" type="button">File all</button></div>
+    <ul class="rows" id="heldList"></ul>
+  </section>
+
+  <section class="queue panel for-organize part-match" id="match" aria-labelledby="matchTitle">
+    <div class="head"><div class="grow"><h2 id="matchTitle">From Spotify</h2><p class="grey" id="matchLine" role="status"></p></div></div>
+    <p class="empty grey" id="matchEmpty">Add your Spotify playlists, then click Compare to see which songs are missing from this PC. Nothing on your PC is moved or changed.</p>
+    <div class="meter unknown" id="matchMeter" role="progressbar" aria-label="Comparing" hidden><i></i></div>
+    <p class="why" id="matchError" hidden></p>
+    <div class="result" id="matchResult" hidden>
+      <div class="badge" id="matchBadge"></div>
+      <h3 id="matchHead"></h3><p id="matchMore"></p>
+      <div class="meter" id="matchBar" role="progressbar" aria-label="Spotify songs on this PC"><i></i></div>
+    </div>
+    <ul class="rejects" id="matchProblems"></ul>
+    <div class="groups" id="groups" hidden></div>
+  </section>
+
+  <section class="queue panel for-download" aria-labelledby="queueTitle">
+    <div class="head">
+      <div class="grow"><h2 id="queueTitle">Queue</h2><p class="grey" id="count" role="status"></p></div>
+      <button class="btn" id="clearBtn" type="button" hidden>Clear filed</button>
+    </div>
+
+    <div class="live pace" id="pace" hidden>
+      <div class="pace-top"><b id="paceShare"></b>
+        <div class="grow"><strong id="paceLeft"></strong><span class="grey" id="paceWhat"></span></div>
+        <button class="btn is-more" data-go="activity" type="button">Each song</button><button class="btn" id="paceHide" type="button" hidden>Hide</button></div>
+      <div class="meter" id="paceBar" role="progressbar" aria-label="All downloads"><i></i></div>
+      <dl class="facts">
+        <div><dt>Speed</dt><dd id="paceSpeed"></dd></div><div><dt>Downloaded</dt><dd id="paceGot"></dd></div>
+        <div><dt>Time so far</dt><dd id="paceTime"></dd></div><div><dt>Each song takes</dt><dd id="paceEach"></dd></div>
+      </dl>
+      <ul id="paceSongs"></ul>
+    </div>
+
+    <div class="live" id="live" hidden>
+      <div class="live-top"><h3>Live sort</h3><span class="grey grow" id="liveLine" role="status"></span></div>
+    </div>
+
+    <p class="empty grey" id="empty">Nothing here yet. Paste a Spotify link and click Add to queue.</p>
+    <ul class="rows" id="rows"></ul>
+
+    <div class="foot">
+      <label class="switch"><input type="checkbox" id="liveSort" role="switch" checked><i></i><span>Live sort animation</span></label>
+      <button class="btn" id="demoBtn" type="button"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg><span>Watch a demo</span></button>
+    </div>
+    <details id="details">
+      <summary class="btn" id="detailsBtn">Show details</summary>
+      <pre id="log" tabindex="0" aria-label="Technical details"></pre>
+    </details>
+  </section>
+
+  <section class="queue panel for-download" id="failedBox" aria-labelledby="failedTitle" hidden>
+    <div class="head"><div class="grow"><h2 id="failedTitle">Failed songs</h2><p class="grey" id="failedLine" role="status"></p></div></div>
+    <div class="tools">
+      <button class="btn main" id="failedFix" type="button">Fix all for me</button>
+      <button class="btn" id="failedAgain" type="button">Try all again</button>
+      <button class="btn" id="failedClear" type="button">Clear list</button></div>
+    <p class="grey note">Fix tries again, then looks for other copies on YouTube, SoundCloud and Bandcamp. It can't rescue every song.</p>
+    <ul class="rows" id="failedList"></ul>
+  </section>
+  </div>
+</main>
+
+<section class="stage" id="stage" aria-label="Now playing" hidden>
+  <div class="film" id="filmBox"><video id="film" playsinline preload="metadata"></video></div>
+  <div class="card-now" id="cardNow"></div>
+</section>
+<section class="player panel" id="player" aria-label="Player" hidden></section>
+<div id="fly" aria-hidden="true"></div>
+<div id="toast" role="alert" hidden></div>
+<dialog id="sureAsk" aria-labelledby="sureTitle">
+  <h2 id="sureTitle"></h2>
+  <p id="sureText"></p>
+  <div class="two"><button class="btn" id="sureNo" type="button">Cancel</button>
+    <button class="btn main" id="sureYes" type="button"></button></div>
+</dialog>
+<dialog id="previewNote" aria-labelledby="previewTitle">
+  <h2 id="previewTitle">Nightsung isn't running</h2>
+  <p id="previewText">This is only a picture of its screen. Click Start to open the real app in its own window.</p>
+  <a class="btn main big starter" id="startBig" data-start href="start-music-downloader:" autofocus><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Start Nightsung</a>
+  <p class="grey" id="startWords" role="status"><b>Nothing opens?</b> Open Nightsung from its desktop icon or the Start menu.</p>
+  <div class="two"><button class="btn" id="previewOk" type="button">Just look around</button></div>
+</dialog>
+<div id="closed" role="alert" hidden><h2 id="closedTitle"></h2><p class="grey" id="closedText"></p>
+  <p id="closedStart" hidden><a class="btn main" data-start href="start-music-downloader:"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Start again</a></p></div>
+
+<script>
+(function () {
+  "use strict";
+  const TOKEN = "__MD_TOKEN__";
+  const ART = "__MD_ART__";                      // for song covers: the same key from one start to the next, so they stay remembered
+  const served = !TOKEN.startsWith("__");     // false when the page is opened on its own
+  const $ = id => document.getElementById(id);
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  let state = null, connected = false;
+
+  function post(path, body) {
+    return fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-MD-Token": TOKEN },
+                         body: JSON.stringify(body || {}) })
+      .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
+  }
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function icon(name, cls) {
+    const ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"), u = document.createElementNS(ns, "use");
+    s.setAttribute("class", "i" + (cls ? " " + cls : "")); s.setAttribute("aria-hidden", "true");
+    u.setAttribute("href", "#i-" + name); s.appendChild(u);
+    return s;
+  }
+  const rights = new WeakMap();          // what a right-click on something offers; library.js shows the menu
+  window.MD = { rights, right: (node, items) => rights.set(node, items), $, el, icon, post, TOKEN, ART: ART.startsWith("__") ? TOKEN : ART, served, draws: [], state: () => state, connected: () => connected };   // for library.js
+  function put(node, text) { if (node.textContent !== text) node.textContent = text; }
+  /** The buttons of a row, as menu items. */
+  const buttonItems = li => [...li.querySelectorAll("button, a.btn")].filter(b => !b.disabled && b.offsetParent && b.textContent.trim())
+    .map(b => ({ icon: /remove|clear|bin/i.test(b.textContent) ? "bin" : /folder/i.test(b.textContent) ? "folder" : /try|fix/i.test(b.textContent) ? "again" : /cancel/i.test(b.textContent) ? "stop" : "check", words: b.textContent.trim(), run: () => b.click() }));
+  const fileItems = file => window.MD.fileItems ? window.MD.fileItems(file) : [];
+  const copyText = text => navigator.clipboard.writeText(text).then(() => toast("Copied."), () => toast("It couldn't be copied."));
+  const songCalled = (title, artist) => {            // a song of the library, by its name
+    const same = t => String(t || "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""), lib = window.MD.lib;
+    return lib ? lib.songs().find(s => same(s.title) === same(title) && (!artist || same(artist).includes(same(s.artist)) || same(s.artist).includes(same(artist)))) : null;
+  };
+  const youtube = (title, artist) => ({ icon: "look", words: "Look on YouTube", run: () => window.open("https://www.youtube.com/results?search_query=" + encodeURIComponent((artist || "") + " " + title), "_blank", "noopener") });
+  const plural = (n, one, many) => n.toLocaleString() + " " + (n === 1 ? one : many || one + "s");
+
+  // ---- Messages ---------------------------------------------------------------
+  let toastTimer;
+  function toast(text) {
+    clearTimeout(toastTimer);
+    $("toast").hidden = !text; put($("toast"), text || "");
+    if (text) toastTimer = setTimeout(() => toast(""), 7000);
+  }
+  function showRejects(list) {
+    $("rejects").replaceChildren(...list.map(r => {
+      const li = el("li");
+      if (r.line) li.appendChild(el("b", "", r.line));
+      li.append(r.reason);
+      return li;
+    }));
+  }
+  function addProblem(text) { put($("msg"), ""); showRejects([{ reason: text }]); }
+  const LOST = "Couldn't reach Nightsung. Is it still running?";
+  const lost = () => toast(LOST);
+
+  // ---- Light and dark ------------------------------------------------------------
+  function showTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+    const b = $("themeBtn"), words = theme === "dark" ? "Switch to light" : "Switch to dark";
+    b.replaceChildren(icon(theme === "dark" ? "sun" : "moon"));
+    b.title = words; b.setAttribute("aria-label", words);
+  }
+  showTheme(document.documentElement.dataset.theme);
+  // Dark first: the app no longer follows Windows' light/dark setting; the button above picks.
+  $("themeBtn").addEventListener("click", () => {
+    const theme = THEME_CHOICE = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    if (calm.matches) showTheme(theme);
+    else if (document.startViewTransition) document.startViewTransition(() => showTheme(theme));
+    else {
+      document.documentElement.classList.add("fading");
+      showTheme(theme);
+      setTimeout(() => document.documentElement.classList.remove("fading"), 400);
+    }
+    if (served) post("/api/theme", { theme }).then(r => { if (!r.ok) toast(r.message); }).catch(lost);
+  });
+
+  // ---- Checking links while typing (the app checks again when adding) ------
+  const LINK_RE = /^https?:\/\/open\.spotify\.com\/(?:intl-[a-z]{2}(?:-[a-z]{2})?\/)?(track|album|playlist|artist)\/[A-Za-z0-9]{10,40}\/?(?:[?#].*)?$/;
+  function checkLinks() {
+    const lines = $("links").value.split(/\r?\n/).map(l => l.trim().replace(/^[<"']+|[>"']+$/g, "")).filter(Boolean);
+    const kinds = {};
+    let bad = 0;
+    lines.forEach(l => { const m = LINK_RE.exec(l); if (m) kinds[m[1]] = (kinds[m[1]] || 0) + 1; else bad++; });
+    const good = Object.keys(kinds).map(k => plural(kinds[k], k === "track" ? "song" : k));
+    put($("linkCheck"), [good.length ? "Ready: " + good.join(", ") + "." : "",
+      bad ? plural(bad, "line isn't", "lines aren't") + " a Spotify song, album, playlist or artist link." : ""].filter(Boolean).join(" "));
+    $("linkCheck").classList.toggle("warn", bad > 0);
+  }
+  $("links").addEventListener("input", checkLinks);
+
+  // ---- Details (the engine's own words) ------------------------------------
+  function addLines(lines) {
+    const log = $("log"), atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+    log.append(lines.join("\n") + "\n");
+    while (log.childNodes.length > 3000) log.firstChild.remove();
+    if (atEnd) log.scrollTop = log.scrollHeight;
+  }
+  $("details").addEventListener("toggle", () => {
+    put($("detailsBtn"), $("details").open ? "Hide details" : "Show details");
+    if ($("details").open) $("log").scrollTop = $("log").scrollHeight;
+  });
+
+  // ---- Download engine ------------------------------------------------------------
+  let pillNow = "";
+  function pill(cls, name, text) {
+    if (pillNow === cls + text) return;
+    pillNow = cls + text;
+    $("pill").className = "pill " + cls;
+    const say = [icon(name, name === "spin" ? "spin" : ""), text], go = text === "Needs setup" && !window.ON_PHONE && document.createElement("button");
+    if (go) { go.type = "button"; go.title = "Open Settings, where you set it up"; go.append(...say); go.addEventListener("click", () => MD.settings("engBtn")); }
+    $("pill").replaceChildren(...(go ? [go] : say));
+    $("pill").hidden = text === "Ready";              // only shows up when something needs you
+  }
+  const isRunning = () => !!state && state.queue.some(i => i.status === "downloading");
+  function renderEngine(s) {
+    const su = s.setup, btn = $("engBtn"), needs = su.state === "needs", busy = su.state === "running";
+    if (su.state === "ready") pill("", "check", "Ready");
+    else if (needs) pill("warn", "alert", "Needs setup");
+    else if (busy) pill("quiet", "spin", su.version ? "Updating" : "Setting up");
+    else pill("quiet", "spin", "Checking");
+    put($("engNote"), busy ? su.step || "Starting…" : needs ? "Missing: " + su.missing.join(", ") :
+        su.version ? "spotDL " + su.version : "Checking…");
+    put(btn, needs ? "Set up" : "Update");
+    btn.classList.toggle("main", needs);
+    btn.disabled = busy || s.setup_running || su.state === "checking" || isRunning();
+    btn.title = isRunning() ? "You can update when nothing is downloading." : "";
+    const text = busy ? "This can take a few minutes." :
+      su.message || (needs ? window.ON_PHONE ? "One-time setup is needed. That's done on the PC: Settings, Downloads, Set up." : "One-time setup is needed. Click Set up and it installs everything for you." : "");
+    put($("engMsg"), text);
+    $("engMsg").classList.toggle("warn", /didn't/.test(text));
+  }
+  $("engBtn").addEventListener("click", () => {
+    $("engBtn").disabled = true;
+    post("/api/setup").then(r => { if (!r.ok) { toast(r.message); render(); } }).catch(() => { lost(); render(); });
+  });
+
+  // ---- The queue --------------------------------------------------------------
+  const STEP_WORDS = { "Searching for song": "Finding", "Getting audio meta": "Finding", "Downloading": "Downloading",
+                       "Converting": "Converting", "Embedding metadata": "Adding cover art to" };
+  function statusLine(it) {
+    const what = it.kind_word + ", " + it.format.toUpperCase();
+    if (it.kind === "songs" && it.status === "waiting") return it.url + ", " + it.format.toUpperCase();
+    if (it.status === "waiting") return what + ". " + it.url.replace("https://", "");
+    if (it.status === "done" || it.status === "cancelled") return it.message || what;
+    if (it.status !== "downloading") return what;
+    if (it.latest === "Music videos") return "Getting music videos. " + (it.done || 0) + " of " + it.total + " done";
+    if (/^(Cancelling|Filing)…$/.test(it.latest)) return it.latest === "Filing…" ? "Filing into your library…" : it.latest;
+    const song = (it.active || [])[0];
+    const now = song ? (STEP_WORDS[song.step] || "Downloading") + " " + song.name : "";
+    if (it.progress == null) return now || "Getting the list of songs…";
+    const part = it.kind === "track" ? "" : (it.done || 0) + " of " + plural(it.total, "song") + " done" +
+      (it.filed ? ", " + it.filed + " filed" : "");
+    return [part, now].filter(Boolean).join(". ") || "Starting…";
+  }
+  const LOOKS = {     // status -> [icon, chip, chip style, row style]
+    waiting: ["clock", "Waiting", "quiet", "waiting"], downloading: ["down", "Downloading", "", ""],
+    done: ["check", "Filed", "", ""], problems: ["alert", "Needs a look", "warn", "warned"],
+    failed: ["alert", "Needs a look", "warn", "warned"], cancelled: ["stop", "Cancelled", "quiet", "cancelled"]
+  };
+  function action(label, name, id) {
+    const b = el("button", "btn", label);
+    b.type = "button";
+    b.addEventListener("click", () => {
+      b.disabled = true;
+      post("/api/" + name, { id }).then(r => {
+        if (!r.ok) toast(r.message);
+        if (!r.ok || name === "open-folder") b.disabled = false;
+      }).catch(() => { b.disabled = false; lost(); });
+    });
+    return b;
+  }
+  const rows = {};              // id -> row, updated in place so bars glide and buttons stay put
+  function makeRow(isNew) {
+    const r = { li: el("li", "row" + (isNew ? " new" : "")), badge: el("div", "badge"), title: el("div", "title"),
+                grey: el("div", "grey"), side: el("div", "side"), meter: el("div", "meter"), bar: el("i"),
+                why: el("div", "why"), look: "" };
+    const text = el("div");
+    text.append(r.title, r.grey);
+    r.meter.appendChild(r.bar);
+    r.meter.setAttribute("role", "progressbar");
+    r.meter.setAttribute("aria-label", "Progress");
+    r.li.append(r.badge, text, r.side, r.meter, r.why);
+    return r;
+  }
+  function updateRow(r, it) {
+    const [pic, word, chipStyle, rowStyle] = LOOKS[it.status];
+    const waits = it.status === "done" && it.held && (state.held || []).length;
+    const look = [it.status, it.sorted, it.check_type, it.todo, waits].join();
+    if (r.look !== look) {
+      r.look = look;
+      r.li.className = ("row " + rowStyle + (r.li.classList.contains("new") ? " new" : "")).trim();
+      r.badge.replaceChildren(icon(pic));
+      const side = [waits ? el("span", "chip warn", "Waiting for your OK") :
+        el("span", "chip " + chipStyle, it.status === "done" && !it.sorted ? "Saved" : word)];
+      if (it.check_type) side.unshift(el("span", "chip warn", "Check type"));
+      if (it.status === "downloading") side.push(action("Cancel", "cancel", it.id));
+      if (it.status === "done" || it.status === "problems") side.push(action("Open folder", "open-folder", it.id));
+      if (/failed|problems|cancelled/.test(it.status)) side.push(action(it.todo ? "Try " + plural(it.todo, "song") + " again" : "Try again", "retry", it.id));
+      if (it.status !== "downloading") side.push(action("Remove", "remove", it.id));
+      r.side.replaceChildren(...side);
+    }
+    put(r.title, it.name || "Spotify " + it.kind_word.toLowerCase());
+    put(r.grey, statusLine(it));
+    r.meter.hidden = it.status !== "downloading";
+    r.meter.classList.toggle("unknown", it.progress == null);
+    r.bar.style.transform = it.progress == null ? "" : "scaleX(" + it.progress.toFixed(3) + ")";
+    if (it.progress == null) r.meter.removeAttribute("aria-valuenow");
+    else r.meter.setAttribute("aria-valuenow", Math.round(it.progress * 100));
+    r.why.hidden = !rowStyle.startsWith("warned") || !it.message;
+    put(r.why, it.message || "");
+  }
+  let drawnOnce = false;
+  function renderQueue(s) {
+    const ul = $("rows"), n = {};
+    s.queue.forEach(it => { const w = LOOKS[it.status][1]; n[w] = (n[w] || 0) + 1; });
+    const saved = s.queue.filter(it => it.status === "done" && !it.sorted).length, look = n["Needs a look"];
+    const bits = [];
+    if (n.Downloading) bits.push(n.Downloading + " downloading");
+    if (n.Waiting) bits.push(n.Waiting + " waiting");
+    if (look) bits.push(look + (look === 1 ? " needs a look" : " need a look"));
+    if ((n.Filed || 0) - saved) bits.push(n.Filed - saved + " filed");
+    if (saved) bits.push(saved + " saved");
+    if (n.Cancelled) bits.push(n.Cancelled + " cancelled");
+    put($("count"), bits.join(", "));
+    $("empty").hidden = s.queue.length > 0;
+    $("clearBtn").hidden = !n.Filed && !n.Cancelled;
+    const keep = new Set();
+    s.queue.forEach((it, i) => {
+      keep.add(String(it.id));
+      const r = rows[it.id] || (rows[it.id] = makeRow(drawnOnce));
+      window.MD.right(r.li, () => [...buttonItems(r.li), /^https/.test(it.url || "") && { icon: "paste", words: "Copy the Spotify link", run: () => copyText(it.url) },
+        it.name && { icon: "paste", words: "Copy its name", run: () => copyText(it.name) }]);
+      updateRow(r, it);
+      if (ul.children[i] !== r.li) ul.insertBefore(r.li, ul.children[i] || null);
+    });
+    Object.keys(rows).forEach(id => { if (!keep.has(id)) { rows[id].li.remove(); delete rows[id]; } });
+    drawnOnce = true;
+  }
+
+  // ---- Live sort: livesort.js draws it on the Activity page -------------------------------------------
+  let lastLive = null;
+  window.MD.lastLive = () => lastLive;
+  function sorter(what, x) { if (window.MD.live) window.MD.live[what](x); }
+
+  // ---- Your choices --------------------------------------------------------------------
+  const NORMAL = { auto_sort: true, live_sort: true, ask_first: false, auto_compare: false, auto_get: false, auto_retry: true,
+    already: "library", singles: "match", use_types: true, single_max: 3, album_min: 10, versions: false, length: true,
+    videos: false, video_height: 1080, name_style: "{track} - {title}", fix_junk: true, fix_feat: false, fix_spaces: true,
+    fix_caps: "keep", fix_tags: false, fix_places: true };
+  const options = () => Object.assign({}, NORMAL, state && state.options);
+  const PRESETS = {
+    auto: { auto_sort: true, ask_first: false, auto_compare: true, auto_get: true, auto_retry: true },
+    manual: { auto_sort: true, ask_first: true, auto_compare: false, auto_get: false, auto_retry: false }
+  };
+  const PRESET_WORDS = {
+    auto: "Compares with Spotify when the app opens, downloads what's missing, tries failed songs again and files everything.",
+    manual: "Nothing is compared, filed or tried again until you say so.",
+    own: "Your own mix of the choices on this page.",
+    first: "How the app starts out: it files new songs and tries failed ones again. It compares with Spotify, or gets what's missing, only when you ask."
+  };
+  const FILING = {
+    auto: { auto_sort: true, ask_first: false }, ask: { auto_sort: true, ask_first: true }, off: { auto_sort: false, ask_first: false }
+  };
+  const TIDY = /^(name_style|fix_|use_types|layout|split_av|single|album_min)/;       // what a scan's answers depend on
+  let choosing = 0, tidyChanged = "";
+  function choose(body) {
+    choosing++;
+    const names = Object.keys(body.changes || {});
+    return post("/api/option", body).then(r => {
+      if (!r.ok) toast(r.message);
+      else if (names.some(n => TIDY.test(n)) && state && state.cleanup) tidyChanged = "run" + state.cleanup.run;
+      return r;
+    }).catch(() => { lost(); return { ok: false }; }).then(r => { choosing--; render(); return r; });
+  }
+
+  const choiceDraws = [];            // each puts the saved choice on the screen
+  function switchRow(name, title, help) {
+    const row = el("label", "set"), words = el("span", "grow"), sw = el("span", "switch"), box = el("input", "needs-app");
+    box.type = "checkbox"; box.setAttribute("role", "switch");
+    words.append(el("b", "", title), el("span", "grey", help || ""));
+    sw.append(box, el("i"));
+    row.append(words, sw);
+    box.addEventListener("change", () => choose({ changes: { [name]: box.checked } }));
+    choiceDraws.push(o => { box.checked = !!o[name]; });
+    return row;
+  }
+  function selectRow(name, title, help, list, get, set) {
+    const row = el("label", "set pickone"), words = el("span", "grow"), sel = el("select", "needs-app");
+    words.append(el("b", "", title), el("span", "grey", help || ""));
+    list.forEach(([value, label]) => { const o = el("option", "", label); o.value = value; sel.appendChild(o); });
+    row.append(words, sel);
+    sel.addEventListener("change", () => {
+      const value = list.find(x => String(x[0]) === sel.value)[0];
+      choose({ changes: set ? set(value) : { [name]: value } });
+    });
+    choiceDraws.push(o => { sel.value = String(get ? get(o) : o[name]); if (sel.selectedIndex < 0) sel.value = name === "at_once" ? "0" : String(list[0][0]); });
+    return row;
+  }
+  function buttonRow(title, help, label, run) {
+    const row = el("div", "set"), words = el("span", "grow"), b = el("button", "btn needs-app", label);
+    b.type = "button";
+    words.append(el("b", "", title), el("span", "grey", help));
+    b.addEventListener("click", run);
+    row.append(words, b);
+    return row;
+  }
+  const count = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => [from + i, plural(from + i, "song")]);
+  const filing = o => !o.auto_sort ? "off" : o.ask_first ? "ask" : "auto";
+  const answersRow = buttonRow("My answers", "", "Forget them", () =>
+    sure("Forget your answers?", "Songs you marked as the same, or not the same, will be asked about again.", "Forget them")
+      .then(yes => { if (yes) post("/api/match/forget").catch(lost); }));
+  [
+    ["By itself", [
+      switchRow("auto_compare", "Compare with Spotify when the app opens", "Checks the playlists you saved under Organize."),
+      switchRow("auto_get", "Download what's missing after comparing", "Songs in your Failed list are left out."),
+      switchRow("auto_retry", "Try failed songs again", "A few more times, and then from SoundCloud and Bandcamp.")]],
+    ["Filing", [
+      selectRow("filing", "Put finished songs in my library", "Ask me first: they wait on the Download page for your OK.",
+                [["auto", "Automatically"], ["ask", "Ask me first"], ["off", "Don't sort them"]], filing, v => FILING[v]),
+      buttonRow("Folder layout", "Albums, EPs and Singles, with Audio and Video apart.", "Edit folders", () => goTo("organize", "clean")),
+      selectRow("singles", "Singles", "Where a single's song goes.",
+                [["match", "The way my library does it"], ["folders", "Each in its own folder"], ["loose", "All in the Singles folder"]]),
+      selectRow("single_max", "A single has up to", "", count(1, 6)),
+      selectRow("album_min", "An album has at least", "Anything in between is an EP.", count(7, 12))]],
+    ["Songs I already have", [
+      selectRow("already", "Skip a song when it's", "Downloads leave out songs you already have.",
+                [["library", "Anywhere in my library"], ["release", "In that same release"], ["off", "Never, download anyway"]]),
+      switchRow("length", "Song lengths must match", "Off: the same name and artist is enough."),
+      switchRow("versions", "Live versions and remixes count as the same", ""),
+      answersRow]],
+    ["Music videos", [
+      switchRow("videos", "Also get the music videos", "Official ones only, saved in the artist's Videos folder."),
+      selectRow("video_height", "Best quality", "Bigger videos take longer and use more space.",
+                [[480, "480p, small"], [720, "720p"], [1080, "1080p, HD"], [2160, "4K, very large"]])]],
+    ["Start button", [
+      switchRow("start_button", "Let web pages start this app", "For the Start button on Nightsung's web preview page. Changes when the app closes.")]],
+    ["File names", [
+      buttonRow("How songs are named", "Pick a style, tidy titles and scan your library.", "Edit names", () => goTo("organize", "clean"))]]
+  ].forEach(([title, list]) => {
+    const part = el("section", "choices" + (title === "Start button" ? " pc-only" : ""));
+    part.append(el("h3", "", title), ...list);
+    if (title === "Start button") choiceDraws.push(() => { part.hidden = !(state && state.starter); });    // only the starter reads this switch
+    $("controlRows").appendChild(part);
+  });
+  document.querySelectorAll("#presets button").forEach(b => b.addEventListener("click", () => {
+    if (b.dataset.preset !== "own") choose({ preset: b.dataset.preset });
+  }));
+  $("alsoVideos").addEventListener("change", () => choose({ changes: { videos: $("alsoVideos").checked } }));
+  choiceDraws.push(o => {
+    $("alsoVideos").checked = o.videos;
+    const now = Object.keys(PRESETS).find(k => Object.keys(PRESETS[k]).every(n => PRESETS[k][n] === o[n])) || "own";
+    document.querySelectorAll("#presets button").forEach(b => {
+      b.setAttribute("aria-pressed", b.dataset.preset === now);
+      if (b.dataset.preset === "own") b.disabled = now !== "own";
+    });
+    put($("presetWords"), PRESET_WORDS[now === "own" && Object.keys(NORMAL).every(n => o[n] === NORMAL[n]) ? "first" : now]);
+    const n = state && state.match && state.match.answers || 0;
+    put(answersRow.querySelector(".grey"), n ? plural(n, "answer") + " to “Please check” " + (n === 1 ? "is" : "are") + " remembered." : "None yet.");
+    answersRow.querySelector("button").hidden = !n;
+  });
+
+  /** Ask before something big. */
+  let sureDone = null;
+  function sure(title, text, yes) {
+    put($("sureTitle"), title); put($("sureText"), text); put($("sureYes"), yes);
+    return new Promise(done => { sureDone = done; $("sureAsk").showModal(); });
+  }
+  const answered = yes => { const f = sureDone; sureDone = null; $("sureAsk").close(); if (f) f(yes); };
+  $("sureYes").addEventListener("click", () => answered(true));
+  $("sureNo").addEventListener("click", () => answered(false));
+  $("sureAsk").addEventListener("close", () => { if (sureDone) answered(false); });
+
+  // ---- How far along, how fast and how long ---------------------------------------------
+  const clock = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+  function span(s) {
+    if (s < 55) return Math.max(1, s < 15 ? Math.round(s) : Math.round(s / 5) * 5) + " sec";
+    if (s < 3570) return Math.round(s / 60) + " min";
+    const h = Math.floor((s + 30) / 3600), m = Math.round((s - h * 3600) / 60);
+    return h + " hr" + (m > 0 ? " " + m + " min" : "");
+  }
+  const size = b => b >= 1e9 ? (b / 1e9).toFixed(2) + " GB" : b >= 1e6 ? (b / 1e6).toFixed(b < 1e7 ? 1 : 0) + " MB" : Math.round(b / 1e3) + " KB";
+  const estimate = n => state && state.pace && n ? "About " + span(state.pace * n) + ", going by your last downloads." : "";
+  let pace = null, paceHidden = "";
+  const paceKey = m => m.ended + "/" + m.total + "/" + m.elapsed;
+  $("paceHide").addEventListener("click", () => { if (pace) paceHidden = paceKey(pace); renderPace(); });
+  const paceRows = {};
+  function paceRow() {
+    const r = { li: el("li"), name: el("b"), who: el("small"), what: el("span", "what"), bar: el("div", "meter"), fill: el("i") };
+    const text = el("div", "grow");
+    text.append(r.name, r.who);
+    r.bar.appendChild(r.fill);
+    r.li.append(text, r.what, r.bar);
+    return r;
+  }
+  function renderPace() {
+    const m = pace, show = !!m && (m.ended ? m.total > 0 && paceKey(m) !== paceHidden : true);
+    $("pace").hidden = !show;
+    document.title = show && !m.ended && m.share != null ? Math.floor(m.share * 100) + "% - Nightsung" : "Nightsung";
+    if (!show) return;
+    const percent = m.share == null ? null : Math.floor(m.share * 100), rest = m.total - m.done;
+    put($("paceShare"), m.ended ? m.saved < m.total ? "Finished" : "Done" : percent == null ? "…" : percent + "%");
+    put($("paceLeft"), m.ended ? m.saved + " of " + m.total + " finished" : !m.known ? "Getting the list of songs…" :
+      !m.total ? "Nothing new to download" : m.left != null ? "About " + span(m.left) + " left" :
+      rest > 0 ? "Working out the time left…" : "Finishing up…");
+    const when = m.left != null && !m.ended ? new Date(Date.now() + m.left * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
+    put($("paceWhat"), m.ended ? "It took " + span(m.elapsed) + "." :
+      [m.total ? m.done + " of " + m.total + " done" : "", m.retrying ? "trying " + plural(m.retrying, "song") + " again" : "", when ? "ready at about " + when : "",
+       m.uncounted ? plural(m.uncounted, "more link") + " not counted yet" : ""].filter(Boolean).join(", "));
+    $("paceBar").classList.toggle("unknown", m.share == null);
+    $("paceBar").firstChild.style.transform = m.share == null ? "" : "scaleX(" + (m.ended ? m.total ? Math.min(1, m.saved / m.total) : 1 : m.share).toFixed(3) + ")";
+    if (percent == null) $("paceBar").removeAttribute("aria-valuenow"); else $("paceBar").setAttribute("aria-valuenow", percent);
+    put($("paceSpeed"), m.ended ? (m.elapsed ? size(m.bytes / m.elapsed) + "/s on average" : "") : m.speed ? size(m.speed) + "/s" : "–");
+    put($("paceGot"), m.bytes ? size(m.bytes) : "–");
+    put($("paceTime"), span(Math.max(1, m.elapsed)));
+    put($("paceEach"), m.each ? span(m.each) : "–");
+    $("paceHide").hidden = !m.ended;
+    const keep = new Set();
+    m.songs.forEach((s, i) => {
+      keep.add(s.id);
+      const r = paceRows[s.id] || (paceRows[s.id] = paceRow());
+      put(r.name, s.title);
+      put(r.who, [s.artist, s.seconds ? clock(s.seconds) + " long" : ""].filter(Boolean).join(", "));
+      put(r.what, [(s.doing || "Starting") + " " + Math.round(s.p * 100) + "%", s.speed ? size(s.speed) + "/s" : "",
+                   s.left != null ? span(s.left) + " left" : ""].filter(Boolean).join(", "));
+      r.fill.style.transform = "scaleX(" + s.p + ")";
+      if ($("paceSongs").children[i] !== r.li) $("paceSongs").insertBefore(r.li, $("paceSongs").children[i] || null);
+    });
+    Object.keys(paceRows).forEach(id => { if (!keep.has(id)) { paceRows[id].li.remove(); delete paceRows[id]; } });
+  }
+
+  // ---- Songs that failed ----------------------------------------------------------------
+  const failedRows = {};
+  function ask(path, body, button) {
+    if (button) button.disabled = true;
+    return post(path, body).then(r => { if (r.message) toast(r.message); return r; })
+      .catch(() => { lost(); return { ok: false }; }).then(r => { if (button) button.disabled = false; return r; });
+  }
+  function smallButton(label, run, main) {
+    const b = el("button", "btn" + (main ? " main" : ""), label);
+    b.type = "button";
+    b.addEventListener("click", () => run(b));
+    return b;
+  }
+  function failedRow(s) {
+    const li = el("li", "row warned");
+    window.MD.right(li, () => [
+      state && state.more && window.MD.extra && !s.busy && { icon: "look", words: "Choose a copy to download…", run: () => window.MD.extra.swapFailed(s) },
+      ...buttonItems(li), { icon: "paste", words: "Copy its name", run: () => copyText(s.artist + " - " + s.title) }]);
+    const badge = el("div", "badge"), text = el("div"), side = el("div", "side"), more = el("div", "pickbox");
+    badge.appendChild(icon(s.busy ? "spin" : "alert", s.busy ? "spin" : ""));
+    text.append(el("div", "title", s.title), el("div", "grey", s.artist + ". Tried " + (s.tries === 1 ? "once" : s.tries + " times") + ", " + s.when));
+    if (s.rest) text.append(el("div", "grey", "I'll try again by myself " + s.rest + "."));
+    li.append(badge, text, side, el("div", "why", s.why));
+    if (s.busy) { side.appendChild(el("span", "chip", "Trying again")); return li; }
+    side.append(
+      smallButton("Fix it for me", b => ask("/api/failed/fix", { id: s.id }, b), true),
+      ...(state && state.more ? [smallButton(s.hints && s.hints.length ? "More copies" : "Choose a copy", () => window.MD.extra && window.MD.extra.swapFailed(s))] : []),
+      smallButton("Pick it myself", () => { more.hidden = !more.hidden; if (!more.hidden) more.querySelector("input").focus(); }),
+      smallButton("Clear", b => ask("/api/failed/clear", { id: s.id }, b)));
+    const box = el("input"), find = el("a", "btn", "Search YouTube");
+    box.type = "text"; box.placeholder = s.hints === undefined ? "Paste a YouTube or SoundCloud link" : "Paste a link from YouTube, SoundCloud, Bandcamp or archive.org"; box.setAttribute("aria-label", "Link for " + s.title);
+    find.href = "https://www.youtube.com/results?search_query=" + encodeURIComponent(s.artist + " " + s.title);
+    find.target = "_blank"; find.rel = "noreferrer noopener";
+    const use = smallButton("Use this link", b => ask("/api/failed/pick", { id: s.id, link: box.value }, b), true);
+    box.addEventListener("keydown", e => { if (e.key === "Enter") use.click(); });
+    more.append(box, use, find);
+    more.hidden = true;
+    li.appendChild(more);
+    if (window.MD.hints) window.MD.hints(s, li);
+    if (s.said) {
+      const d = el("details", "said"), top = el("summary", "grey", "See exactly what went wrong");
+      d.append(top, el("p", "grey", s.said));
+      li.appendChild(d);
+    }
+    return li;
+  }
+  function renderFailed(list) {
+    $("failedBox").hidden = !list.length;
+    const keep = new Set(), free = list.filter(s => !s.busy).length;
+    put($("failedLine"), plural(list.length, "song") + " couldn't be downloaded. " + (list.length === 1 ? "It stays" : "They stay") + " here until fixed or cleared.");
+    $("failedFix").disabled = $("failedAgain").disabled = !free;
+    list.forEach((s, i) => {
+      keep.add(s.id);
+      const told = JSON.stringify(s) + !!window.MD.hints;
+      let r = failedRows[s.id];
+      if (!r || r.told !== told) {
+        const li = failedRow(s);
+        if (r) r.li.replaceWith(li);
+        r = failedRows[s.id] = { li, told };
+      }
+      if ($("failedList").children[i] !== r.li) $("failedList").insertBefore(r.li, $("failedList").children[i] || null);
+    });
+    Object.keys(failedRows).forEach(id => { if (!keep.has(id)) { failedRows[id].li.remove(); delete failedRows[id]; } });
+  }
+  $("failedFix").addEventListener("click", () => ask("/api/failed/fix", {}, $("failedFix")));
+  $("failedAgain").addEventListener("click", () => ask("/api/failed/fix", { again: true }, $("failedAgain")));
+  $("failedClear").addEventListener("click", () =>
+    sure("Clear the list?", "This only empties the list. No files are deleted.", "Clear list").then(yes => { if (yes) ask("/api/failed/clear", {}); }));
+
+  // ---- Songs waiting for your OK -----------------------------------------------------------
+  let heldTold = "", heldParts = [];
+  function renderHeld(list) {
+    $("heldBox").hidden = !list.length;
+    const told = JSON.stringify(list);
+    if (told === heldTold) return;
+    heldTold = told;
+    put($("heldLine"), plural(list.reduce((n, g) => n + g.paths.length, 0), "finished song") + ". Check where each goes, then file it.");
+    heldParts = list.map(g => {
+      const li = el("li", "row"), badge = el("div", "badge"), text = el("div"), side = el("div", "side"), sel = el("select");
+      badge.appendChild(icon("folder"));
+      text.append(el("div", "title", g.artist + " › " + g.release), el("div", "grey", plural(g.songs.length, "song") + ": " + g.songs.slice(0, 5).join(", ") + (g.songs.length > 5 ? "…" : "")));
+      const kinds = ["Albums", "EPs", "Singles"];
+      if (g.type && !kinds.includes(g.type)) kinds.unshift(g.type);
+      kinds.forEach(k => { const o = el("option", "", k); o.value = k; sel.appendChild(o); });
+      sel.value = g.type; sel.setAttribute("aria-label", "Type of " + g.release);
+      const songs = () => Object.fromEntries(g.paths.map(p => [p, sel.value === g.type ? "" : sel.value]));
+      if (g.check) side.appendChild(el("span", "chip warn", "Check type"));
+      side.append(sel, smallButton("File it", b => ask("/api/held/file", { songs: songs() }, b), true));
+      li.append(badge, text, side);
+      window.MD.right(li, () => [...buttonItems(li), state && state.more && { icon: "folder", words: "Show in folder", run: () => ask("/api/more/song/folder", { file: g.paths[0] }) },
+        { icon: "paste", words: "Copy its name", run: () => copyText(g.artist + " - " + g.release) }]);
+      return { li, songs };
+    });
+    $("heldList").replaceChildren(...heldParts.map(p => p.li));
+  }
+  $("heldAll").addEventListener("click", () => ask("/api/held/file", { songs: Object.assign({}, ...heldParts.map(p => p.songs())) }, $("heldAll")));
+
+  // ---- Moving between pages ----------------------------------------------------------------
+  const PARTS = ["match", "gaps", "clean", "twins", "folders", "smart", "lost", "lyrics", "new", "later", "assist"];
+  document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => goTo(b.dataset.go)));
+  document.querySelectorAll("[data-part-go]").forEach(b => b.addEventListener("click", () => goTo("organize", b.dataset.partGo)));
+  /** A page's own address, so that a refresh stays where you were. */
+  const address = (page, part) => page === "download" ? location.pathname : "#" + page + (page === "organize" && part !== "match" ? "-" + part : "");
+  function goTo(page, part) {
+    const here = document.body.dataset;
+    here.page = page;
+    if (part) here.part = part;
+    scrollTo(0, 0);
+    if (!window.MD.trail) history.replaceState(history.state, "", address(page, here.part));      // trail.js makes each page a step you can go back to
+    const mark = (b, on) => { if (on && b.parentNode.scrollWidth > b.parentNode.clientWidth) b.parentNode.scrollLeft = b.offsetLeft - b.parentNode.offsetLeft - 60; if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); };
+    document.querySelectorAll("[data-go]").forEach(b => mark(b, b.dataset.go === page));
+    document.querySelectorAll("[data-part-go]").forEach(b => mark(b, b.dataset.partGo === here.part));
+    if (page === "organize" && here.part === "gaps") loadArtists();
+    document.dispatchEvent(new Event("md-page"));
+  }
+
+  // ---- Lists you can search and tick ------------------------------------------------------------
+  const num = n => n.toLocaleString();
+  /** o: icon, title, about, open, warn, list (address), body, search, pick, row(r), note(g), buttons:
+      [{ label(n, g), main, all (works with nothing ticked), run(ids or null, g) }] */
+  /** A button's work came back with "it didn't work": say so, instead of nothing happening. */
+  function failed(r) { if (r && r.ok === false) toast(r.message || "That didn't work. Try again."); return r; }
+  function makeGroup(box, o) {
+    const g = { box: el("details", "group" + (o.warn ? " warned" : "")), rows: [], total: 0, count: 0, key: "", shown: "", find: "",
+                picked: new Set(), all: false };
+    const top = el("summary"), badge = el("span", "badge"), words = el("span", "grow"), inside = el("div", "in");
+    const chip = el("span", "chip"), list = el("ul", "songs"), more = el("p", "more"), tools = el("div", "tools"), note = el("p", "grey note");
+    const buttons = [], every = el("input"), everyWords = el("span");
+    badge.appendChild(icon(o.icon));
+    words.append(el("b", "", o.title), el("span", "grey", o.about));
+    top.append(badge, words, chip, icon("chev", "turn"));
+    list.tabIndex = 0; list.setAttribute("aria-label", o.title);
+    if (o.search) {
+      const find = el("input", "find");
+      let wait;
+      find.type = "search"; find.placeholder = "Search"; find.setAttribute("aria-label", "Search " + o.title);
+      find.addEventListener("input", () => {
+        clearTimeout(wait);
+        wait = setTimeout(() => { g.find = find.value.trim(); g.picked.clear(); g.all = false; load(); }, 250);
+      });
+      tools.appendChild(find);
+    }
+    if (o.pick) {
+      const label = el("label", "tick");
+      every.type = "checkbox";
+      label.append(every, everyWords);
+      every.addEventListener("change", () => { g.picked.clear(); g.all = every.checked; paint(true); });
+      tools.appendChild(label);
+    }
+    (o.buttons || []).forEach(def => {
+      const b = smallButton("", () => {
+        const ids = g.all ? (g.rows.length < g.total ? null : g.rows.map(r => r.id)) : g.picked.size ? [...g.picked] : null;
+        const nothing = !g.all && !g.picked.size;
+        b.disabled = true;
+        Promise.resolve(def.run(nothing && g.find ? g.rows.map(r => r.id) : ids, g)).then(failed).catch(lost).then(() => paint());
+      }, def.main);
+      buttons.push([b, def]);
+      tools.appendChild(b);
+    });
+    inside.append(tools, note, list, more);
+    tools.hidden = !tools.children.length;
+    g.box.append(top, inside);
+    g.box.addEventListener("toggle", load);
+    box.appendChild(g.box);
+
+    function paint(ticks) {
+      const n = g.all ? g.total : g.picked.size;
+      if (ticks) list.querySelectorAll("input[type=checkbox]").forEach(x => { x.checked = g.all || g.picked.has(x.value); });
+      every.checked = g.all || (g.total > 0 && n >= g.total);
+      every.indeterminate = !every.checked && n > 0;
+      put(everyWords, n ? num(n) + " selected" : "Select all");
+      buttons.forEach(([b, def]) => {
+        put(b, def.label(n, g)); b.hidden = !!(def.hide && def.hide());
+        b.disabled = !def.all && !n;
+      });
+      const text = o.note ? o.note(g, n) : "";
+      put(note, text); note.hidden = !text;
+    }
+    function load() {
+      const want = g.key + "|" + g.find;
+      if (!g.box.open || !g.key || g.shown === want) return;
+      g.shown = want;
+      post(o.list, Object.assign({ find: g.find }, o.body)).then(r => {
+        if (g.shown !== want) return;
+        if (!Array.isArray(r.rows)) { g.shown = ""; put(more, r.message || "This list couldn't be loaded. Try again in a moment."); more.hidden = false; return; }
+        const at = list.scrollTop;
+        g.rows = r.rows;
+        g.total = r.total == null ? r.rows.length : r.total;
+        const ids = new Set(g.rows.map(x => x.id));
+        g.picked.forEach(id => { if (!ids.has(id)) g.picked.delete(id); });
+        list.replaceChildren(...g.rows.map(row => {
+          const li = el("li");
+          if (o.pick) {
+            const label = el("label", "tick"), x = el("input");
+            x.type = "checkbox"; x.value = row.id; x.checked = g.all || g.picked.has(row.id);
+            x.setAttribute("aria-label", "Select " + (row.title || row.name || row.file));
+            x.addEventListener("change", () => {
+              if (g.all) { g.all = false; g.picked = new Set(g.rows.map(y => y.id)); }
+              if (x.checked) g.picked.add(row.id); else g.picked.delete(row.id);
+              paint();
+            });
+            label.appendChild(x);
+            li.appendChild(label);
+          }
+          o.row(row, li);
+          window.MD.right(li, () => [
+            ...(o.items ? o.items(row, g) : []),
+            ...(o.buttons || []).filter(d => d.one && !(d.hide && d.hide())).map(d => ({ icon: d.icon || "check", words: typeof d.one === "function" ? d.one(row) : d.one, run: () => { Promise.resolve(d.run([row.id], Object.assign({}, g, { all: false, picked: new Set([row.id]) }))).then(failed).catch(lost); } })),
+            ...buttonItems(li),
+            "-",
+            ...(o.file === false ? [] : rowFiles(row)),
+            "-",
+            o.pick && { icon: "check", words: g.all || g.picked.has(row.id) ? "Untick" : "Tick", run: () => { const x = li.querySelector("input[type=checkbox]"); x.checked = !x.checked; x.dispatchEvent(new Event("change")); } },
+            o.pick && { icon: "check", words: "Tick all of them", run: () => { every.checked = true; every.dispatchEvent(new Event("change")); } }]);
+          return li;
+        }));
+        list.hidden = !g.rows.length;
+        list.scrollTop = at;
+        put(more, g.total > g.rows.length ? "+ " + num(g.total - g.rows.length) + " more" : g.total ? "" : g.find ? "Nothing matches that search." : "None.");
+        paint();
+      }).catch(() => { g.shown = ""; lost(); });
+    }
+    g.update = (n, key, fresh) => {
+      g.count = n;
+      put(chip, num(n));
+      g.box.hidden = !n && !o.always;
+      if (fresh) { g.picked.clear(); g.all = false; g.box.open = !!o.open && n > 0; }
+      g.key = key;
+      paint();
+      load();
+    };
+    return g;
+  }
+  /** The files a row is about: each one's own menu, or a choice of which to open. */
+  function rowFiles(row) {
+    const files = [row.file].concat(String(row.to || "").includes("\n") ? row.to.split("\n") : []).filter(Boolean);
+    if (!files.length) return row.title ? [youtube(row.title, row.artist), { icon: "paste", words: "Copy its name", run: () => copyText((row.artist ? row.artist + " - " : "") + row.title) }] : [];
+    if (files.length === 1) return fileItems(files[0]);
+    return files.map((f, i) => ({ icon: "folder", words: "Show copy " + (i + 1) + " in its folder", run: () => state && state.more ? ask("/api/more/song/folder", { file: f }) : ask("/api/song/show", { file: f }) }))
+      .concat(fileItems(files[0]));
+  }
+  function songText(li, title, under, third) {
+    const text = el("div");
+    text.append(el("b", "", title), el("div", "grey", under));
+    li.appendChild(text);
+    if (third) li.appendChild(el("div", "grey", third));
+  }
+
+  // ---- Organize: your Spotify music next to the music on this PC ---------------------
+  const rowIds = g => g.rows.map(r => r.id);
+  const watch = p => p.then(r => toast(r.ok ? r.message + " Click Download to watch." : r.message));
+  const groups = {
+    missing: makeGroup($("groups"), {
+      icon: "down", title: "Missing from this PC", about: "On Spotify, but not found in your music folder.", open: true, always: true,
+      list: "/api/match/list", body: { which: "missing" }, search: true, pick: true,
+      row: (r, li) => songText(li, r.title, r.artist, r.list),
+      note: (g, n) => estimate(n || g.count),
+      buttons: [
+        { main: true, all: true, label: (n, g) => n ? "Download " + plural(n, "song") : g.find ? "Download these" : "Download all " + num(g.count),
+          one: "Download this song", icon: "down", run: ids => watch(post("/api/match/download", ids ? { ids } : {})) },
+        { one: "I don't want this one", icon: "stop", label: () => "I don't want these", run: (ids, g) => post("/api/match/ignore", { ids: ids || rowIds(g), on: true }) }] }),
+    ask: makeGroup($("groups"), {
+      icon: "alert", title: "Please check", about: "These look alike, but might not be the same.", open: true, warn: true,
+      list: "/api/match/list", body: { which: "ask" }, search: true, row: askRow,
+      buttons: [
+        { all: true, label: () => "All the same", run: () => decideAll(true) },
+        { all: true, label: () => "None are the same", run: () => decideAll(false) }] }),
+    both: makeGroup($("groups"), {
+      icon: "check", title: "On both", about: "These match.", always: true,
+      list: "/api/match/list", body: { which: "both" }, search: true, row: (r, li) => songText(li, r.title, r.artist, r.file) }),
+    only: makeGroup($("groups"), {
+      icon: "check", title: "Only on this PC", about: "Not in these Spotify lists. That's fine, so they're checked off.", always: true,
+      list: "/api/match/list", body: { which: "only" }, search: true, row: (r, li) => songText(li, r.title, r.artist, r.file) }),
+    ignored: makeGroup($("groups"), {
+      icon: "stop", title: "Not wanted", about: "Missing songs you said you don't want.",
+      list: "/api/match/list", body: { which: "ignored" }, pick: true, row: (r, li) => songText(li, r.title, r.artist),
+      buttons: [{ one: "Bring it back", icon: "back", all: true, label: n => n ? "Bring back " + num(n) : "Bring them all back",
+                  run: (ids, g) => post("/api/match/ignore", { ids: ids || rowIds(g), on: false }) }] })
+  };
+  function decideAll(same) {
+    const n = plural(groups.ask.count, "song");
+    return sure(same ? "Are they all the same?" : "Are none of them the same?",
+                same ? "All " + n + " will count as songs you have." : "All " + n + " will count as missing.", "Yes")
+      .then(yes => yes && post("/api/match/decide-all", { same }));
+  }
+  function askRow(r, li) {
+    const mine = el("div", "grey"), acts = el("div", "acts");
+    songText(li, r.title, r.artist);
+    mine.append(el("div", "", "Yours: " + r.file), el("div", "", r.why));
+    [["Same song", true], ["Not the same", false]].forEach(([label, same]) => {
+      const b = smallButton(label, () => {
+        const all = acts.querySelectorAll("button"), back = () => all.forEach(x => { x.disabled = false; });
+        all.forEach(x => { x.disabled = true; });
+        post("/api/match/decide", { id: r.id, file: r.file, same }).then(a => { if (a && a.ok === false) { failed(a); back(); } }).catch(() => { back(); lost(); });
+      });
+      b.setAttribute("aria-label", label + ": " + r.title);
+      acts.appendChild(b);
+    });
+    li.append(mine, acts);
+  }
+  let linksShown = false, opened = "";
+  function renderMatch(m) {
+    const running = m.status === "running", c = m.status === "done" ? m.counts : null;
+    if (!linksShown) { linksShown = true; if (!$("spotLinks").value) $("spotLinks").value = m.links.join("\n"); }
+    $("dataFile").hidden = !m.file;
+    if (m.file) put($("dataFileName"), m.file.name + ", " + num(m.file.songs) + (m.file.songs === 1 ? " song" : " songs"));
+    $("compareBtn").disabled = $("dataFileBtn").disabled = $("dataFileRemove").disabled = running;
+    put($("compareBtn"), running ? "Comparing…" : "Compare");
+    put($("matchLine"), running ? m.step : c ? "Compared at " + m.when + ". Nothing on your PC was moved or changed." : "");
+    $("matchEmpty").hidden = running || !!c || !!m.error;
+    $("matchMeter").hidden = !running;
+    $("matchError").hidden = !m.error; put($("matchError"), m.error);
+    $("matchResult").hidden = $("groups").hidden = !c;
+    const told = JSON.stringify(m.problems);
+    if ($("matchProblems").dataset.told !== told) {
+      $("matchProblems").dataset.told = told;
+      $("matchProblems").replaceChildren(...m.problems.map(p => {
+        const li = el("li"); li.append(el("b", "", p.name), p.reason); return li;
+      }));
+    }
+    if (!c) return;
+    const good = !c.missing && !c.ask, share = c.spotify ? c.both / c.spotify : 0;
+    put($("matchHead"), good ? "Everything matches" : num(c.both) + " of " + num(c.spotify) + " Spotify songs are on this PC");
+    put($("matchMore"), good ? (c.spotify === 1 ? "Your Spotify song is" : "All " + num(c.spotify) + " Spotify songs are") + " on this PC." :
+      [c.missing ? num(c.missing) + (c.missing === 1 ? " is missing" : " are missing") : "",
+       c.ask ? num(c.ask) + (c.ask === 1 ? " needs a check" : " need a check") : ""].filter(Boolean).join(", ") + ".");
+    if ($("matchBadge").dataset.good !== String(good)) {
+      $("matchBadge").dataset.good = good;
+      $("matchBadge").replaceChildren(icon(good ? "check" : "note"));
+    }
+    $("matchBar").firstChild.style.transform = "scaleX(" + share.toFixed(3) + ")";
+    $("matchBar").setAttribute("aria-valuenow", Math.round(share * 100));
+    const fresh = opened !== m.when + m.links;
+    opened = m.when + m.links;
+    Object.keys(groups).forEach(id => groups[id].update(c[id] || 0, "run" + m.run, fresh));
+  }
+  $("compareBtn").addEventListener("click", () => {
+    put($("spotMsg"), ""); $("spotRejects").replaceChildren();
+    $("compareBtn").disabled = true;
+    post("/api/match/start", { links: $("spotLinks").value }).then(r => {
+      put($("spotMsg"), r.message || "");
+      $("spotRejects").replaceChildren(...(r.rejected || []).map(x => { const li = el("li"); li.append(el("b", "", x.line), x.reason); return li; }));
+      if (r.ok && innerWidth <= 860) $("match").scrollIntoView({ behavior: calm.matches ? "auto" : "smooth" });
+    }).catch(lost).then(render);
+  });
+  $("dataFileBtn").addEventListener("click", () => {
+    $("dataFileBtn").disabled = true;
+    put($("spotMsg"), "");
+    toast("A window has opened. Choose the file from Spotify there.");
+    post("/api/match/file").then(r => { toast(""); put($("spotMsg"), r.ok ? "" : r.message); }).catch(lost).then(render);
+  });
+  $("dataFileRemove").addEventListener("click", () => post("/api/match/file-remove").catch(lost));
+
+  // ---- Organize: releases that aren't complete ----------------------------------------------
+  const ONE = { Albums: "Album", EPs: "EP", Singles: "Single" };
+  const missingSongs = g => (g.all ? g.rows : g.rows.filter(r => g.picked.has(r.id))).reduce((n, r) => n + r.missing.length, 0);
+  const releaseButtons = [{ one: "Download its missing songs", icon: "down", main: true, label: (n, g) => n ? "Download " + plural(missingSongs(g), "missing song") : "Download missing songs",
+                            run: (ids, g) => watch(post("/api/catalog/download", { ids: ids || rowIds(g) })) }];
+  function releaseRow(r, li) {
+    songText(li, r.name, [ONE[r.kind] || r.kind, r.year].filter(Boolean).join(", ") + ". " + r.have + " of " + plural(r.total, "song") +
+             (r.missing.length ? ", " + r.missing.length + " missing" : ""), r.have ? r.missing.join(", ") : "");
+  }
+  const releases = {
+    partial: makeGroup($("releaseGroups"), { icon: "alert", title: "Not complete", about: "You have some of their songs.", open: true, warn: true,
+      list: "/api/catalog/list", body: { which: "partial" }, pick: true, row: releaseRow, buttons: releaseButtons, note: (g, n) => n ? estimate(missingSongs(g)) : "" }),
+    none: makeGroup($("releaseGroups"), { icon: "down", title: "Not on this PC", about: "You have none of their songs.", open: true,
+      list: "/api/catalog/list", body: { which: "none" }, pick: true, row: releaseRow, buttons: releaseButtons, note: (g, n) => n ? estimate(missingSongs(g)) : "" }),
+    complete: makeGroup($("releaseGroups"), { icon: "check", title: "Complete", about: "You have every song.",
+      list: "/api/catalog/list", body: { which: "complete" }, row: releaseRow })
+  };
+  const gapGroup = makeGroup($("gapGroups"), { icon: "folder", title: "Artists with gaps", open: true, always: true,
+    about: "Their songs skip track numbers, like 01, 02, 05.", list: "/api/catalog/gaps", body: {},
+    row: (r, li) => {
+      const acts = el("div", "acts");
+      songText(li, r.artist, "About " + plural(r.missing, "song") + " missing", r.releases.join(", "));
+      const b = smallButton("Check", () => checkArtist(r.artist));
+      b.setAttribute("aria-label", "Check " + r.artist);
+      acts.appendChild(b);
+      li.appendChild(acts);
+    } });
+  const kindBoxes = [...document.querySelectorAll("#kinds input[value]")];
+  const kindsPainted = () => { $("kindsAll").checked = kindBoxes.every(b => b.checked); };
+  $("kindsAll").addEventListener("change", () => kindBoxes.forEach(b => { b.checked = $("kindsAll").checked; }));
+  kindBoxes.forEach(b => b.addEventListener("change", kindsPainted));
+  let artistsLoaded = false;
+  function loadArtists() {
+    if (artistsLoaded || !served || !state || !state.catalog) return;
+    artistsLoaded = true;
+    post("/api/catalog/artists").then(r => $("artistNames").replaceChildren(...r.names.map(n => { const o = el("option"); o.value = n; return o; })))
+      .catch(() => { artistsLoaded = false; });
+  }
+  function checkArtist(who) {
+    $("artist").value = who;
+    put($("artistMsg"), "");
+    post("/api/catalog/start", { who, kinds: kindBoxes.filter(b => b.checked).map(b => b.value) }).then(r => {
+      put($("artistMsg"), r.message || "");
+      if (r.ok) $("releasesTitle").scrollIntoView({ block: "nearest", behavior: calm.matches ? "auto" : "smooth" });
+    }).catch(lost);
+  }
+  $("artistBtn").addEventListener("click", () => checkArtist($("artist").value));
+  $("artist").addEventListener("keydown", e => { if (e.key === "Enter") $("artistBtn").click(); });
+  $("gapsBtn").addEventListener("click", () => ask("/api/catalog/gaps", { find: true }));
+  let releasesOpened = "", gapsOpened = "", othersTold = "";
+  let relLook = (() => { try { return localStorage.getItem("md-look-releases") || "grid"; } catch (e) { return "grid"; } })(), relDrawn = "";
+  function renderCatalog(c) {
+    const running = c.status === "running", done = c.status === "done" && !!c.artist.name;
+    $("artistBtn").disabled = running;
+    put($("artistBtn"), running ? "Checking…" : "Check");
+    put($("releasesTitle"), done ? c.artist.name : "Incomplete releases");
+    put($("releasesLine"), running ? c.step : done ? "Checked at " + c.when + ". Nothing on your PC was moved or changed." : "");
+    $("releasesMeter").hidden = !running;
+    $("releasesError").hidden = !c.error; put($("releasesError"), c.error);
+    $("releasesNote").hidden = !done || !c.note; put($("releasesNote"), c.note);
+    $("releaseGroups").hidden = !done || relLook === "grid";
+    $("releaseGrid").hidden = !done || relLook !== "grid";
+    $("relLooks").hidden = !done;
+    const gapsKnown = c.gaps.status === "done";
+    $("releasesEmpty").hidden = running || done || !!c.error || (gapsKnown && c.gaps.count > 0);
+    put($("gapsBtn"), c.gaps.status === "running" ? "Looking…" : "Find artists with gaps");
+    $("gapsBtn").disabled = c.gaps.status === "running";
+    put($("gapsMsg"), gapsKnown && !c.gaps.count ? "No gaps found. Type an artist's name to be sure." : "Looks through your folders for skipped track numbers.");
+    $("gapGroups").hidden = !gapsKnown || !c.gaps.count;
+    if (gapsKnown) gapGroup.update(c.gaps.count, "gaps" + c.gaps.count, gapsOpened !== "gaps" + c.gaps.count && !done);
+    gapsOpened = gapsKnown ? "gaps" + c.gaps.count : "";
+    const told = done ? JSON.stringify(c.others) : "";
+    if (told !== othersTold) {
+      othersTold = told;
+      const list = done ? c.others.slice(0, 4) : [];
+      $("others").hidden = !list.length;
+      $("othersList").replaceChildren(...list.map(a => smallButton(a.name, () => checkArtist("https://open.spotify.com/artist/" + a.id))));
+    }
+    if (!done) return;
+    const all = c.counts, fresh = releasesOpened !== c.artist.id + c.kinds;
+    releasesOpened = c.artist.id + c.kinds;
+    $("releasesGood").hidden = !!(all.partial || all.none);
+    put($("releasesGood"), all.complete ? "You have all " + num(all.complete) + " of these releases, complete." : "Spotify lists none of these for this artist.");
+    Object.keys(releases).forEach(id => releases[id].update(all[id], "run" + c.run, fresh));
+    if (relLook === "grid" && relDrawn !== c.artist.id + c.kinds + c.run) {
+      relDrawn = c.artist.id + c.kinds + c.run;
+      post("/api/catalog/list", { which: "all" }).then(r => drawReleaseGrid(r.rows || [])).catch(() => { relDrawn = ""; });
+    }
+  }
+
+  // Grid look: one box per release, its songs inside, a green edge when complete, amber when songs are missing
+  const paintRelLooks = () => document.querySelectorAll("[data-rel-look]").forEach(b => b.setAttribute("aria-pressed", b.dataset.relLook === relLook));
+  paintRelLooks();
+  document.querySelectorAll("[data-rel-look]").forEach(b => b.addEventListener("click", () => {
+    relLook = b.dataset.relLook; relDrawn = "";
+    try { localStorage.setItem("md-look-releases", relLook); } catch (e) {}
+    paintRelLooks();
+    if (state && state.catalog) renderCatalog(state.catalog);
+  }));
+  function drawReleaseGrid(rows) {
+    const order = r => r.have >= r.total ? 2 : r.have ? 0 : 1;
+    rows = rows.slice().sort((a, b) => order(a) - order(b) || String(b.year).localeCompare(String(a.year)) || a.name.localeCompare(b.name));
+    const short = rows.filter(r => r.have < r.total), lacking = short.reduce((n, r) => n + r.missing.length, 0);
+    put($("relGridLine"), plural(rows.length, "release") + ", " + (short.length ? plural(short.length, "not complete", "not complete") : "all complete"));
+    $("relGetAll").hidden = !lacking;
+    put($("relGetAll"), "Get all " + plural(lacking, "missing song"));
+    $("relGetAll").onclick = () => watch(post("/api/catalog/download", { ids: short.map(r => r.id) }));
+    $("relBoxes").replaceChildren(...rows.map(r => {
+      const full = r.have >= r.total, box = el("article", "rel-box " + (full ? "is-full" : "is-short"));
+      const top = el("div", "rel-head"), pic = el("div", "rel-pic");
+      if (r.cover) { const img = el("img"); img.src = r.cover; img.alt = ""; img.loading = "lazy"; pic.append(img); } else pic.append(icon("note"));
+      const words = el("div", "rel-words");
+      words.append(el("b", "", r.name), el("span", "grey", [ONE[r.kind] || r.kind, r.year].filter(Boolean).join(" · ")),
+                   el("span", "rel-count", full ? "Complete" : r.have + " of " + plural(r.total, "song")));
+      top.append(pic, words);
+      const list = el("ol", "rel-songs");
+      (r.songs || []).forEach(([title, ok]) => { const li = el("li", ok ? "ok" : "gone"); li.append(icon(ok ? "check" : "down"), el("span", "", title)); li.title = ok ? "On this PC" : "Missing"; list.append(li); });
+      box.append(top, list);
+      if (!full) box.append(smallButton("Get " + plural(r.missing.length, "missing song"), () => watch(post("/api/catalog/download", { ids: [r.id] }))));
+      return box;
+    }));
+  }
+
+  // ---- Organize: tidying names and folders ------------------------------------------------------
+  const EXAMPLE = { track: "03", title: "Paper Skies", artist: "Nova Hale", album: "First Light" };
+  const STYLES = ["{track} - {title}", "{track}. {title}", "{title}", "{artist} - {title}", "{track} - {artist} - {title}", "{artist} - {album} - {track} - {title}"];
+  const example = style => style.replace(/\{(\w+)\}/g, (all, part) => EXAMPLE[part] || all) + ".mp3";
+  let ownStyle = false;
+  STYLES.concat("own").forEach(style => {
+    const label = el("label", "choice"), r = el("input", "needs-app");
+    r.type = "radio"; r.name = "style"; r.value = style;
+    label.append(r, el("span", "", style === "own" ? "My own…" : example(style)));
+    r.addEventListener("change", () => {
+      ownStyle = style === "own";
+      if (ownStyle) { $("ownBox").hidden = false; $("ownStyle").focus(); ownChanged(); } else choose({ changes: { name_style: style } });
+    });
+    $("styles").appendChild(label);
+  });
+  let ownWait;
+  function ownChanged() {
+    const style = $("ownStyle").value.trim();
+    put($("ownExample"), style ? "Looks like: " + example(style) : "");
+    $("ownExample").classList.remove("warn");
+    clearTimeout(ownWait);
+    ownWait = setTimeout(() => post("/api/name-example", { style }).then(r => {
+      put($("ownExample"), r.ok ? "Looks like: " + r.example : r.message);
+      $("ownExample").classList.toggle("warn", !r.ok);
+      if (r.ok && style !== options().name_style) choose({ changes: { name_style: style } });
+    }).catch(lost), 500);
+  }
+  $("ownStyle").addEventListener("input", ownChanged);
+  document.querySelectorAll("#ownParts button").forEach(b => b.addEventListener("click", () => {
+    const box = $("ownStyle");
+    box.setRangeText("{" + b.dataset.part + "}", box.selectionStart, box.selectionEnd, "end");
+    box.focus();
+    ownChanged();
+  }));
+  choiceDraws.push(o => {
+    const own = ownStyle || !STYLES.includes(o.name_style);
+    document.querySelectorAll("[name=style]").forEach(r => { r.checked = r.value === (own ? "own" : o.name_style); });
+    $("ownBox").hidden = !own;
+    if (!$("ownStyle").value) $("ownStyle").value = o.name_style;
+  });
+  $("tidyRows").append(
+    switchRow("fix_junk", "Remove “(Official Video)”", "And (Lyrics), [HD] and the like."),
+    switchRow("fix_feat", "Remove “feat. …”", ""),
+    switchRow("fix_spaces", "Fix spaces", "my_song becomes my song."),
+    selectRow("fix_caps", "Capital letters", "", [["keep", "Leave as they are"], ["words", "Start Every Word"], ["lower", "all lower case"]]),
+    switchRow("fix_tags", "Also fix titles inside the files", "What your music player shows."),
+    switchRow("fix_places", "Suggest better folders", "For songs outside Artist, type, release."));
+
+  function movedRow(r, li) {
+    const cut = p => p.split("/"), a = cut(r.file), b = cut(r.to || "");
+    const text = el("div");
+    if (r.was != null) text.append(el("div", "grey", r.was || "Blank"), el("b", "", r.to), el("div", "grey", r.file));
+    else if (!r.to) text.append(el("b", "", a.pop()), el("div", "grey", a.join(" › ")));
+    else if (a.slice(0, -1).join("/") === b.slice(0, -1).join("/")) text.append(el("div", "grey", a[a.length - 1]), el("b", "", b[b.length - 1]), el("div", "grey", b.slice(0, -1).join(" › ")));
+    else text.append(el("div", "grey", a.join(" › ")), el("b", "", b.join(" › ")));
+    li.appendChild(text);
+    if (r.why) li.appendChild(el("div", "grey", r.why));
+  }
+  function twiceRow(r, li) {
+    const text = el("div");
+    [r.file].concat(r.to.split("\n")).forEach(f => text.appendChild(el("div", "", f.split("/").join(" › "))));
+    li.appendChild(text);
+  }
+  function changer(which, words) {
+    return [{ main: true, one: words + " this one", icon: which === "place" || which === "structure" ? "folder" : "pen", label: n => n ? words + " " + plural(n, "song") : words + " selected", run: (ids, g) => {
+      const n = g.all ? g.total : (ids || []).length;
+      return sure(words + " " + plural(n, "song") + "?", "Nothing is deleted or replaced, and you can undo it. " +
+                  (/^(title|artist|album|owner|track|same)$/.test(which) ? "Only what the files say about themselves changes." : "If another music app has playlists of these songs, it may need to find them again."), words)
+        .then(yes => yes && ask("/api/clean/apply", Object.assign({ which, find: g.find }, ids ? { ids } : {})));
+    } }];
+  }
+  const cleanGroup = (which, icon, title, about, extra) => makeGroup($("cleanGroups"), Object.assign(
+    { icon, title, about, list: "/api/clean/list", body: { which }, search: true, row: movedRow }, extra));
+  const cleans = {
+    name: cleanGroup("name", "note", "File names", "These would be named differently.", { open: true, pick: true, buttons: changer("name", "Rename") }),
+    place: cleanGroup("place", "folder", "Wrong folder", "These would go in a better folder.", { pick: true, buttons: changer("place", "Move") }),
+    title: cleanGroup("title", "note", "Titles inside files", "What your music player shows.", { pick: true, buttons: changer("title", "Fix") }),
+    clash: cleanGroup("clash", "alert", "Couldn't change", "Left as they are.", { warn: true }),
+    twice: cleanGroup("twice", "alert", "Maybe there twice", "The same song in more than one place. Nothing is removed.", { warn: true, row: twiceRow }),
+    artist: cleanGroup("artist", "pen", "Artist names", "With “Topic” or “VEVO” after them.", { pick: true, buttons: changer("artist", "Fix") }),
+    album: cleanGroup("album", "pen", "Album names", "With “Single” or “Explicit” after them.", { pick: true, buttons: changer("album", "Fix") }),
+    owner: cleanGroup("owner", "note", "No album artist", "Without one, other players may split an album up.", { pick: true, buttons: changer("owner", "Fill in") }),
+    track: cleanGroup("track", "lines", "No track number", "The file's name has it, but not the file itself.", { pick: true, buttons: changer("track", "Fill in") }),
+    same: cleanGroup("same", "note", "Year and genre", "Blank here, but the rest of the same album says it.", { pick: true, buttons: changer("same", "Fill in") }),
+    blank: cleanGroup("blank", "alert", "Missing details", "The files don't say enough to sort them.", { warn: true, pick: true, buttons: [
+      { all: true, one: "Find its genre", icon: "look", hide: () => !(window.MD.newer && window.MD.newer.on()), label: n => n ? "Find genres for " + num(n) : "Find genres",
+        run: (ids, g) => window.MD.extra.runTool("genres", ids ? g.rows.filter(r => ids.includes(r.id)).map(r => r.file) : undefined) },
+      { main: true, all: true, one: "Find it on YouTube", icon: "look", hide: () => !(state && state.more), label: n => n ? "Find " + plural(n, "song") + " on YouTube" : "Find these on YouTube",
+        run: (ids, g) => window.MD.extra && window.MD.extra.mixes(ids ? g.rows.filter(r => ids.includes(r.id)).map(r => r.file) : g.rows.map(r => r.file)) },
+      { all: true, one: "Use its file name…", icon: "pen", hide: () => !(state && state.more), label: n => n ? "Use the file name for " + num(n) : "Use the file names as titles",
+        run: (ids, g) => window.MD.extra && window.MD.extra.fromNames(ids ? g.rows.filter(r => ids.includes(r.id)) : g.rows) }] })
+  };
+  // ---- How folders are arranged ------------------------------------------------------------
+  const LAYOUTS = [["types", "Artist › Albums › Album"], ["release", "Artist › Album"], ["year", "Artist › 2021 - Album"], ["types-year", "Artist › Albums › 2021 - Album"]];
+  const layoutNow = o => o.layout && o.layout !== "auto" ? o.layout : o.use_types === false ? "release" : "types";
+  $("folderRows").append(
+    selectRow("layout", "Layout", "", LAYOUTS, layoutNow, v => ({ layout: v, use_types: /^types/.test(v) })),
+    switchRow("split_av", "Audio and Video apart", "Songs and music videos each get a folder inside the album. Turn it off if you don't get videos."));
+  choiceDraws.push(o => {
+    const now = layoutNow(o), dated = /year/.test(now), lines = ["Artist"];
+    const release = (pad, name) => {
+      lines.push(pad + "└ " + (dated ? "2021 - " : "") + name);
+      if (o.split_av) lines.push(pad + "   ├ " + name + " (Audio)", pad + "   └ " + name + " (Video)");
+      else lines.push(pad + "   └ 01 - Song");
+    };
+    if (/^types/.test(now)) [["Albums", "Album Name"], ["EPs", "EP Name"], ["Singles", "Single Name"]].forEach(([t, n], i) => { lines.push((i < 2 ? "├ " : "└ ") + t); release(i < 2 ? "│  " : "   ", n); });
+    else release("", "Album Name");
+    if (!o.split_av) lines.push("└ Videos");
+    put($("folderMap"), lines.join("\n"));
+  });
+  $("arrangeBtn").addEventListener("click", () => { arrangeShut = -1; ask("/api/clean/structure", {}, $("arrangeBtn")); });
+  let arrangeShut = -1;
+  $("arrangeClose").addEventListener("click", () => { arrangeShut = state.cleanup.run; render(); });
+  const arrangeGroup = makeGroup($("arrangeGroups"), { icon: "folder", title: "Every song that would move", about: "Tick the ones you want, or all of them.",
+    list: "/api/clean/list", body: { which: "structure" }, search: true, row: movedRow, pick: true, buttons: changer("structure", "Move") });
+  let arrangeDrew = "";
+  function renderArrange(c) {
+    const p = c.preview;
+    $("arrangeBtn").disabled = !connected || c.status === "running";
+    $("arrangeBox").hidden = !p || c.status === "running" || arrangeShut === c.run;
+    if ($("arrangeBox").hidden) return;
+    put($("arrangeLine"), [p.move ? num(p.move) + (p.move === 1 ? " file would move" : " files would move") : "Everything is already arranged like this", num(p.stay) + (p.stay === 1 ? " stays where it is" : " stay where they are"),
+      p.unsure ? num(p.unsure) + " left alone because I'm not sure about " + (p.unsure === 1 ? "it" : "them") : "", p.clash ? num(p.clash) + " can't, because the name is taken" : ""].filter(Boolean).join(". ") + "." + (c.told ? " " + c.told : ""));
+    $("arrangeGroups").hidden = !p.move;
+    arrangeGroup.update(p.move, "run" + c.run, false);
+    if (arrangeDrew === "run" + c.run) return;
+    arrangeDrew = "run" + c.run;
+    const path = (words, file) => { const d = el("div"); d.append(el("span", "chip" + (words === "Before" ? " quiet" : ""), words), el("span", words === "Before" ? "grey" : "", file.split("/").join(" › "))); return d; };
+    $("arrangeSample").replaceChildren(...p.sample.slice(0, 6).map(r => { const li = el("li"); li.append(path("Before", r.file), path("After", r.to)); return li; }));
+  }
+  let cleanOpened = null;
+  function renderClean(c) {
+    renderArrange(c);
+    const running = c.status === "running", n = c.counts, total = n ? Object.keys(cleans).reduce((a, k) => a + (n[k] || 0), 0) : 0;
+    const scanned = !!n && c.checked > 0;
+    $("scanBtn").disabled = running;
+    put($("scanBtn"), running ? "Working…" : scanned ? "Scan again" : "Scan my library");
+    $("undoBtn").hidden = !c.undo; $("undoBtn").disabled = running;
+    put($("undoBtn"), "Undo last change (" + num(c.undo) + ")");
+    put($("cleanLine"), running ? c.step : [scanned ? num(c.checked) + " songs checked." : "", c.told].filter(Boolean).join(" "));
+    $("cleanMeter").hidden = !running;
+    $("cleanError").hidden = !c.error; put($("cleanError"), c.error);
+    $("cleanEmpty").hidden = running || scanned || !!c.error;
+    $("cleanStale").hidden = running || !scanned || tidyChanged !== "run" + c.run;
+    $("cleanGood").hidden = !scanned || total > 0;
+    $("cleanGroups").hidden = !scanned;
+    if (!scanned) { cleanOpened = null; return; }
+    Object.keys(cleans).forEach(id => cleans[id].update(n[id] || 0, "run" + c.run, cleanOpened === null));
+    cleanOpened = c.run;
+  }
+  $("scanBtn").addEventListener("click", () => { cleanOpened = null; ask("/api/clean/scan", {}); });
+  $("undoBtn").addEventListener("click", () =>
+    sure("Undo the last change?", "The songs get their old names and places back.", "Undo").then(yes => { if (yes) ask("/api/clean/undo", {}); }));
+
+  if (/^#(organize|controls|library|health|ask|home)/.test(location.hash)) {       // after a refresh, stay where you were
+    const [page, part] = location.hash.slice(1).split("-");
+    goTo(page, PARTS.includes(part) ? part : "match");
+  }
+
+  // ---- Drawing it all ----------------------------------------------------------------
+  function render() {
+    const ready = connected && state, off = !$("offline").hidden;      // nothing is running behind this page
+    document.querySelector(".bar [data-start]").hidden = !off;
+    document.querySelectorAll(".needs-app").forEach(x => { x.disabled = !ready; });
+    ["addBtn", "changeBtn", "openBtn", "autoSort", "engBtn", "pasteBtn", "compareBtn", "dataFileBtn"].forEach(id => { $(id).disabled = !ready; });
+    const hint = on => put($("autoSortHint"), on ? options().ask_first ? "New downloads wait for your OK on the Download page." :
+      "New downloads are filed automatically as Artist > Albums / EPs / Singles > Release"
+                                                 : "Off: songs are saved straight into this folder, not sorted.");
+    if (!choosing) choiceDraws.forEach(draw => draw(options()));
+    if (!ready) { hint($("autoSort").checked); sorter("drawDemo"); return; }
+    const old = !state.options;        // the copy of the app that's running is from before an update
+    document.body.classList.toggle("old", old);
+    document.body.classList.toggle("nolib", !state.library);
+    const more = !!state.more && !!window.MD.more;
+    document.body.classList.toggle("nomore", !more);
+    if (!more && window.MD.more !== undefined) {                 // pages only the newest version has
+      if (/^(health|ask)$/.test(document.body.dataset.page)) goTo("download");
+      if (/^(twins|folders|smart|lost)$/.test(document.body.dataset.part)) goTo(document.body.dataset.page, "match");
+    }
+    const newest = more && state.more.v >= 3 && !!window.MD.newer;
+    document.body.classList.toggle("notnew", !newest);
+    if (!newest && window.MD.more !== undefined && document.body.dataset.part === "new") goTo(document.body.dataset.page, "match");
+    const latest = newest && state.more.v >= 4 && !!window.MD.latest;
+    document.body.classList.toggle("notlatest", !latest);
+    if (!latest && window.MD.more !== undefined && document.body.dataset.part === "later") goTo(document.body.dataset.page, "match");
+    const assist = latest && state.more.v >= 5 && !!window.MD.assist;
+    document.body.classList.toggle("notassist", !assist);
+    if (!assist && window.MD.more !== undefined && document.body.dataset.part === "assist") goTo(document.body.dataset.page, "match");
+    $("oldNote").hidden = !old && !!state.library && !!state.more && state.more.v >= 5;
+    if (!state.library && document.body.dataset.page === "library") goTo("download");
+    if (old && document.body.dataset.page === "controls") goTo("download");
+    renderEngine(state);
+    put($("folder"), state.save_folder || "(not chosen)");
+    $("autoSort").checked = state.auto_sort;
+    hint(state.auto_sort);
+    put($("autoSortWords"), options().ask_first ? "File into my library after my OK" : "File into my library automatically");
+    if ($("liveSort").checked !== state.live_sort) { $("liveSort").checked = state.live_sort; sorter("switched"); }
+    renderQueue(state);
+    renderMatch(state.match);
+    if (!old) {
+      renderFailed(state.failed);
+      renderHeld(state.held);
+      renderCatalog(state.catalog);
+      renderClean(state.cleanup);
+      if (document.body.dataset.page === "organize" && document.body.dataset.part === "gaps") loadArtists();
+    }
+    sorter("drawDemo");
+    window.MD.draws.forEach(draw => draw());
+    if (state.quitting) closing();
+  }
+
+  Object.assign(window.MD, { pace: () => pace, put, plural, num, clock, span, size, toast, lost, sure, ask, goTo, address, options, choose, choiceDraws, switchRow, selectRow, buttonRow, smallButton, makeGroup, songText,
+    movedRow, buttonItems, copyText, youtube, songCalled, watch, kindBoxes, checkArtist: who => { goTo("organize", "gaps"); checkArtist(who); }, render });
+
+  // ---- Connection to the app ------------------------------------------------------
+  let quitting = false, source = null;
+  window.MD.again = () => { if (source) source.close(); connect(); };
+  function connect() {
+    const es = source = new EventSource("/api/events?t=" + encodeURIComponent(TOKEN));
+    let lostTimer = null, first = true;
+    es.addEventListener("state", e => {
+      state = JSON.parse(e.data);
+      connected = true;
+      $("offline").hidden = true;
+      if (first) {
+        first = false;
+        const r = document.querySelector("input[name=fmt][value=" + state.format + "]");
+        if (r) r.checked = true;
+      }
+      render();
+    });
+    es.addEventListener("live", e => { lastLive = JSON.parse(e.data); sorter("take", lastLive); });
+    es.addEventListener("moved", e => sorter("step", JSON.parse(e.data)));
+    es.addEventListener("meter", e => { pace = JSON.parse(e.data); renderPace(); if (window.MD.onPace) window.MD.onPace(); });
+    es.addEventListener("lines", e => addLines(JSON.parse(e.data)));
+    es.onopen = () => { clearTimeout(lostTimer); lostTimer = null; };
+    es.onerror = () => {
+      sorter("lost");
+      if (quitting) { es.close(); closed(); return; }
+      if (window.ON_PHONE && es.readyState === 2 && es === source) window.MD.reach();
+      if (lostTimer) return;
+      lostTimer = setTimeout(() => { if (es !== source) return; connected = false; $("offline").hidden = false; pill("warn", "alert", "Closed"); render(); }, 4000);
+    };
+  }
+
+  // ---- Closing: by itself when its window is closed, or for a new version ---------------
+  function closing() {
+    quitting = true;
+    $("closed").hidden = false; $("closedStart").hidden = true;
+    put($("closedTitle"), "Closing…");
+    put($("closedText"), "Finishing up any songs that are already downloaded.");
+  }
+  function closed() {
+    put($("closedTitle"), "Nightsung is closed");
+    put($("closedText"), "You can close this window.");
+    $("closedStart").hidden = false;
+    window.close();
+  }
+  function quit() {
+    closing();
+    post("/api/quit").then(r => {
+      if (!r.ok) { quitting = false; $("closed").hidden = true; toast(r.message); }
+    }).catch(() => { quitting = false; $("closed").hidden = true; lost(); });
+  }
+  $("oldClose").addEventListener("click", () => {
+    if (!isRunning() && !state.queue.some(i => i.status === "waiting")) return quit();
+    sure("Close while downloading?", "Songs that have finished are kept and filed. The rest won't be downloaded.", "Close it").then(yes => { if (yes) quit(); });
+  });
+
+  // ---- Start ------------------------------------------------------------------------
+  // The link is one Windows opens with this app (src/main.rs sets that up). A page can't
+  // tell whether it worked, so it says what to expect.
+  document.querySelectorAll("[data-start]").forEach(a => a.addEventListener("click", () => {
+    const now = "Starting… If your browser asks, choose Open.", not = " Nothing opened? Open Nightsung from its desktop icon or the Start menu.";
+    const p = $("startWords"); p.textContent = ""; p.append(el("b", "", now), not);
+    put($("offlineText"), now + not); put($("closedText"), now + not);
+  }));
+
+  // ---- The other buttons ------------------------------------------------------------
+  $("pasteBtn").addEventListener("click", () => {
+    const box = $("links"), byHand = () => { box.focus(); addProblem(window.ON_PHONE ? "Hold your finger on the box, then tap Paste." : "Click in the box and press Ctrl+V to paste."); };
+    if (!navigator.clipboard || !navigator.clipboard.readText) return byHand();
+    navigator.clipboard.readText().then(text => {
+      text = (text || "").trim();
+      if (!text) return addProblem("There's nothing copied yet. In Spotify: " + (window.ON_PHONE ? "tap Share, then Copy link." : "right-click, Share, Copy link."));
+      box.value = (box.value.trim() ? box.value.trim() + "\n" : "") + text;
+      showRejects([]); put($("msg"), "");
+      checkLinks(); box.focus();
+    }).catch(byHand);
+  });
+  const format = () => document.querySelector("input[name=fmt]:checked").value;
+  $("addBtn").addEventListener("click", () => {
+    const text = $("links").value;
+    showRejects([]);
+    if (!text.trim()) { addProblem("Paste one or more Spotify links first."); $("links").focus(); return; }
+    $("addBtn").disabled = true;
+    post("/api/add", { text, format: format(), videos: $("alsoVideos").checked }).then(r => {
+      if (!Array.isArray(r.rejected)) { addProblem(r.message || "That didn't work. Try again."); return; }
+      const parts = [];
+      if (r.added) parts.push(plural(r.added, "link") + " added to the queue.");
+      if (r.duplicates) parts.push(plural(r.duplicates, "link was", "links were") + " already in the queue.");
+      if (r.added && state && state.setup.state !== "ready") parts.push("It starts when setup is finished.");
+      put($("msg"), parts.join(" "));
+      showRejects(r.rejected);
+      $("links").value = r.rejected.map(x => x.line).join("\n");   // keep only the lines to fix
+      checkLinks();
+    }).catch(() => addProblem(LOST)).then(render);
+  });
+  document.querySelectorAll("input[name=fmt]").forEach(r => r.addEventListener("change", () => {
+    if (served) post("/api/format", { format: format() }).catch(lost);
+  }));
+  $("changeBtn").addEventListener("click", () => {
+    $("changeBtn").disabled = true;
+    toast("A folder window has opened. Choose your music library there.");
+    post("/api/pick-folder").then(r => toast(r.ok ? "" : r.message || "The folder window couldn't open."))
+      .catch(lost).then(render);
+  });
+  $("openBtn").addEventListener("click", () => post("/api/open-folder").then(r => { if (!r.ok) toast(r.message); }).catch(lost));
+  $("autoSort").addEventListener("change", () => {
+    const box = $("autoSort");
+    post("/api/auto-sort", { on: box.checked }).then(r => {
+      if (!r.ok) { toast(r.message); box.checked = !box.checked; }
+      else if (isRunning()) toast("Saved. This starts with the next download.");
+    }).catch(() => { box.checked = !box.checked; lost(); });
+  });
+  $("clearBtn").addEventListener("click", () => post("/api/clear").catch(lost));
+
+  pill("quiet", "spin", "Starting");
+  if (served) connect();
+  else {
+    pill("warn", "alert", "Not running");
+    $("offline").hidden = false;
+    put($("offlineTitle"), "Nightsung isn't running. This is only a picture of its screen.");
+    put($("offlineText"), "Click Start to open the real app.");
+    $("previewOk").addEventListener("click", () => $("previewNote").close());
+    $("previewNote").showModal();
+    const robot = navigator.webdriver || /Headless/.test(navigator.userAgent);      // a camera, not a person
+    if (!robot) {
+      put($("previewTitle"), "Opening Nightsung…");
+      put($("previewText"), "It opens in its own window, and you can close this tab. If your browser asks, choose Open and tick “Always allow”, so it won't ask again.");
+      put($("startBig").lastChild, "Open it now");
+      setTimeout(() => { location.href = "start-music-downloader:"; }, 400);
+    }
+    put($("folder"), "Your music library folder");
+    put($("engNote"), "spotDL");
+  }
+  render();
+})();
+</script>
+<script src="insync.js"></script>
+<script src="library.js"></script>
+<script>window.MD.more = false;</script>
+<script src="more.js"></script>
+<script src="newer.js"></script>
+<script src="latest.js"></script>
+<script src="assist.js"></script>
+<script src="tasks.js"></script>
+<script src="home.js"></script>
+<script src="listen.js"></script>
+<script src="carry.js"></script>
+<script src="lyrics.js"></script>
+<script src="doctor.js"></script>
+<script src="musicmatch.js"></script>
+<script src="sonora.js"></script>
+<script src="nowplaying.js"></script>
+<script src="profile.js"></script>
+<script src="scdl.js"></script>
+<script src="activity.js"></script>
+<script src="joined.js"></script>
+<script src="livesort.js"></script>
+<script src="get.js"></script>
+<script src="failed.js"></script>
+<script src="tubewindow.js"></script>
+<script src="offers.js"></script>
+<script src="quick.js"></script>
+<script src="colours.js"></script>
+<script src="recap.js"></script>
+<script src="casting.js"></script>
+<script src="glide.js"></script>
+<script src="support.js"></script>
+<script src="trail.js"></script>
+<script>window.MD.render();</script>
+</body>
+</html>

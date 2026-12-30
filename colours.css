@@ -1,0 +1,11 @@
+/* Colours from the cover that's playing: colours.js sets --tone */
+.wash { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+.wash i { position: absolute; inset: 0; opacity: 0; transition: opacity 900ms ease;
+          background: radial-gradient(110% 62% at 62% 0, color-mix(in oklab, var(--wash, transparent) 20%, transparent), transparent 78%); }
+.wash i.on { opacity: 1; }
+:root.toned { --bg: color-mix(in oklab, #F6F6F4 94%, var(--tone)); --side: color-mix(in oklab, #EEEEEB 90%, var(--tone)); --row: color-mix(in oklab, #EDEDEA 90%, var(--tone)); --panel: color-mix(in oklab, #FFFFFF 97%, var(--tone)); }
+:root.toned[data-theme="dark"] { --bg: color-mix(in oklab, #101011 93%, var(--tone)); --side: color-mix(in oklab, #0A0A0B 91%, var(--tone)); --panel: color-mix(in oklab, #161617 91%, var(--tone));
+  --row: color-mix(in oklab, #212123 89%, var(--tone)); --lift: color-mix(in oklab, #353538 88%, var(--tone)); }
+:root:not(.phone) :is(.player, main > .bar) { transition: background-color 900ms ease, left 180ms var(--ease), width 180ms var(--ease), padding 180ms; }
+html { transition: background-color 900ms ease; }
+@media (prefers-reduced-motion: reduce) { .wash i, html, :root:not(.phone) :is(.player, main > .bar) { transition: none; } }

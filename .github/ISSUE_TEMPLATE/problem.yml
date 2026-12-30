@@ -1,0 +1,32 @@
+name: Something is wrong
+description: The app does something it shouldn't, or doesn't do something it should
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you see, and what did you expect? A screenshot helps. Drag it in here.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Which version?
+      description: "In Nightsung: Settings, Updates."
+      placeholder: "1.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: from
+    attributes:
+      label: Which download?
+      options:
+        - The setup
+        - The zip
+        - From the code
+  - type: textarea
+    id: log
+    attributes:
+      label: Anything in the log?
+      description: "The last lines of music_downloader.log, in the app's folder. Take out names of songs or folders that you don't want to share."
+      render: text

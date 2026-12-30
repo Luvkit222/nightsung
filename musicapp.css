@@ -1,0 +1,79 @@
+/* The music-app look: a menu down the left side instead of tabs along the top, bigger album covers,
+   and the player as a bar along the bottom. Loaded last, so it only re-dresses what the other files build.
+   Not used on the phone page (phone.css has its own menu along the bottom). */
+
+:root { --side-w: 236px; }
+
+@media (min-width: 621px) {
+  :root:not(.phone) body { padding-left: var(--side-w); }
+  :root:not(.phone) main { max-width: 1480px; padding: 24px 28px 32px; }
+  :root:not(.phone) body[data-page="library"] main { padding-bottom: 12px; }
+
+  /* ---- the menu on the left ---- */
+  :root:not(.phone) .bar {
+    position: fixed; z-index: 26; left: 0; top: 0; bottom: 0; width: var(--side-w);
+    display: grid; grid-template-columns: 32px minmax(0,1fr); grid-template-rows: auto minmax(0,1fr) auto auto;
+    align-items: center; gap: 10px; padding: 20px 14px 18px; overflow-y: auto;
+    border: 0; border-right: 1px solid var(--edge); border-radius: 0; background: var(--side);
+    box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  :root:not(.phone) .bar h1 { font-size: 15px; line-height: 1.2; min-width: 0; }
+  :root:not(.phone) .bar .tabs {
+    grid-column: 1 / -1; align-self: start; flex-direction: column; gap: 2px; margin-top: 18px; padding: 0;
+    overflow: visible; max-width: none; border: 0; border-radius: 0; background: none;
+  }
+  :root:not(.phone) .bar .tabs button {
+    display: flex; align-items: center; gap: 12px; width: 100%; min-height: 34px; padding: 0 10px; border-radius: 8px;
+    color: var(--grey); font: 500 14px/1.2 var(--font); text-align: left;
+  }
+  :root:not(.phone) .bar .tabs button:hover { background: var(--row); color: var(--text); }
+  :root:not(.phone) .bar .tabs button[aria-current] { background: var(--tint); color: var(--accent-text); }
+  :root:not(.phone) .bar .tabs.glided > button[aria-current] { color: var(--accent-text); }
+  :root:not(.phone) .bar .tabs .glide { background: var(--tint); border-radius: 8px; }
+  :root:not(.phone) .bar #pill { grid-column: 1 / -1; justify-self: start; max-width: 100%; white-space: normal; padding: 6px 14px 6px 10px; }
+  :root:not(.phone) .bar #themeBtn { grid-column: 1; }
+  :root:not(.phone) .bar [data-start] { grid-column: 2; grid-row: 4; }
+
+  /* ---- things that sat over the whole window now leave the menu showing ---- */
+  :root:not(.phone) #toast { left: calc(50% + var(--side-w) / 2); }
+  :root:not(.phone) .stage.big { inset: 0 0 0 var(--side-w); }
+
+  /* ---- the player: a bar along the bottom ---- */
+  :root:not(.phone) .player {
+    left: var(--side-w); right: 0; bottom: 0; translate: none; width: auto; border-radius: 0;
+    border: 0; border-top: 1px solid var(--edge); padding: 12px 28px; background: var(--side);
+  }
+  :root:not(.phone) .player.panel { background: var(--side); }
+  :root:not(.phone) .player .cover { width: 64px; height: 64px; border-radius: 4px; }
+  :root:not(.phone) body.playing { padding-bottom: 104px; }
+  :root:not(.phone) body.playing #toast { bottom: 110px; }
+  :root:not(.phone) .stage.mini { bottom: 108px; }
+}
+
+/* ---- a narrow window: the menu becomes a strip of icons (names stay readable to screen readers) ---- */
+@media (min-width: 621px) and (max-width: 1040px) {
+  :root:not(.phone) { --side-w: 76px; }
+  :root:not(.phone) .bar { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr) auto auto; justify-items: center;
+                           padding: 18px 10px; }
+  :root:not(.phone) .bar h1 { display: none; }
+  :root:not(.phone) .bar .tabs { margin-top: 10px; justify-self: stretch; }
+  :root:not(.phone) .bar .tabs button { justify-content: center; padding: 0; min-height: 40px; }
+  :root:not(.phone) .bar .tabs button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  :root:not(.phone) .bar .tabs .me-av span { position: static; width: auto; height: auto; clip: auto; }
+  :root:not(.phone) .bar #pill { position: fixed; top: 14px; right: 18px; z-index: 27; max-width: 50vw; background: var(--solid); border: 1px solid var(--line); }
+  :root:not(.phone) .bar #themeBtn { grid-column: 1; grid-row: 3; }
+  :root:not(.phone) .bar [data-start] { grid-column: 1; grid-row: 4; width: 44px; padding: 0; font-size: 0; gap: 0; }
+  :root:not(.phone) main { padding-top: 62px; }
+}
+
+/* ---- a very narrow window keeps the row of tabs along the top, now with their icons ---- */
+@media (max-width: 620px) {
+  :root:not(.phone) .bar .tabs button { display: inline-flex; align-items: center; gap: 6px; }
+  :root:not(.phone) .bar .tabs button svg { width: 18px; height: 18px; }
+}
+
+/* ---- bigger album covers ---- */
+@media (min-width: 701px) {
+  .h-row { grid-auto-columns: 200px; gap: 14px; }
+  .h-play { top: calc(200px - 20px - 52px); }
+}

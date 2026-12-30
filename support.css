@@ -1,0 +1,55 @@
+/* Follow & support: the heart at the bottom of the menu and the small card beside it (support.js). Uses the app's colors. */
+.lk-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.lk-btn[aria-expanded="true"] svg { fill: currentColor; }
+:root:not(.phone) .bar .side-foot .lk-btn[aria-expanded="true"] { background: var(--tint); color: var(--text); }
+
+.lk-card {
+  position: fixed; z-index: 900; left: calc(var(--side-w) + 12px); bottom: 14px;
+  width: min(320px, calc(100vw - 32px)); padding: 16px;
+  background: var(--solid); color: var(--text); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 16px 40px var(--shadow);
+  opacity: 0; transform: translateX(-10px) scale(.95); transform-origin: left bottom;
+  transition: opacity 140ms ease-out, transform 160ms ease-out;
+}
+.lk-card.on { opacity: 1; transform: none; transition: opacity 160ms ease-out, transform 300ms var(--ease); }
+body.playing .lk-card { bottom: 110px; }
+@media (max-width: 620px) { .lk-card { left: 16px; } }
+.phone .lk-card { left: 8px; width: calc(100vw - 16px); bottom: calc(var(--dock) + 8px); transform: translateY(14px); }
+.phone body.playing .lk-card { bottom: calc(var(--dock) + var(--mini) + 14px); }
+.phone .lk-card.on { transform: none; }
+
+.lk-x {
+  position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: none;
+  color: var(--grey); font-size: 20px; line-height: 1; cursor: pointer;
+}
+.lk-x:hover { background: var(--tint); color: var(--text); }
+
+.lk-head { padding-right: 32px; }
+.lk-head strong { display: block; font-size: 16px; font-weight: 600; margin-bottom: 2px; }
+.lk-head p { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--grey); }
+
+.lk-links { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0 8px; }
+.lk-chip, .lk-main, .lk-soft {
+  display: grid; place-items: center; min-height: 38px; padding: 0 12px; border-radius: 8px; font-size: 14px; font-weight: 500;
+  text-decoration: none; color: var(--text); transition: background-color 120ms, scale 160ms var(--ease);
+}
+.lk-chip { background: var(--row); }
+.lk-links > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+.lk-chip:hover, .lk-soft:hover { background: var(--lift); }
+.lk-chip:active, .lk-main:active, .lk-soft:active { scale: .97; }
+.lk-foot { display: flex; gap: 8px; }
+.lk-main, .lk-soft { flex: 1; }
+.lk-main { background: var(--accent); color: var(--on-accent); }
+.lk-soft { border: 1px solid var(--line); }
+
+.lk-thanks { margin: 12px 0 0; font-size: 12.5px; color: var(--grey); }
+.lk-thanks a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.lk-thanks a:hover { color: var(--text); }
+
+.lk-later { margin-top: 6px; }
+.lk-text {
+  padding: 0; border: 0; background: none; cursor: pointer; font: inherit; font-size: 12.5px;
+  color: var(--grey); text-decoration: underline; text-underline-offset: 2px;
+}
+.lk-text:hover { color: var(--text); }
+
+@media (prefers-reduced-motion: reduce) { .lk-card, .lk-card.on { transition: opacity 120ms; transform: none; } }

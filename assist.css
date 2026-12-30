@@ -1,0 +1,70 @@
+/* The Assistant in Organize. Colours and the glass look come from index.html. */
+body:not([data-part="assist"]) .part-assist { display: none !important; }
+.tabs button .dot { display: inline-block; width: 8px; height: 8px; margin-left: 7px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
+.tabs button .dot[hidden] { display: none; }
+.dock button { position: relative; }
+.assist-news .dock [data-go="organize"]::after { content: ""; position: absolute; top: 8px; left: calc(50% + 14px); width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--solid); }
+body[data-page="organize"][data-part="assist"] main > .left > .panel:is(:has(#engBtn), :has(#folder)) { display: none; }
+#assistBox { display: flex; flex-direction: column; min-width: 0; }
+.talk { display: flex; flex-direction: column; gap: 10px; flex: 1 1 auto; height: clamp(300px, calc(100vh - 490px), 900px); margin: 8px -6px 0; padding: 6px; overflow: hidden auto; overscroll-behavior: contain; border-radius: 12px; }
+.said { display: flex; max-width: min(88%, 640px); }
+.said.me { align-self: flex-end; justify-content: flex-end; }
+.bubble { min-width: 0; padding: 11px 16px; border-radius: 12px 12px 12px 4px; background: var(--row); border: 1px solid var(--edge); overflow-wrap: anywhere; white-space: pre-wrap; animation: comeup 260ms var(--ease) backwards; }
+@keyframes comeup { from { opacity: 0; transform: translateY(8px); } }
+.said.me .bubble { border-radius: 12px 12px 4px 12px; background: var(--lift); border-color: transparent; }
+.said.bad .bubble { background: var(--warn); color: var(--warn-text); border-color: transparent; }
+.bubble > div { white-space: normal; }
+.bubble .songs { margin: 10px 0 0; }
+.bubble .songs li { flex-wrap: wrap; gap: 8px 12px; }
+.bubble .songs .badge { width: 34px; height: 34px; flex: none; }
+.bubble .songs .grow { flex: 1 1 160px; min-width: 0; }
+.bubble .songs input { flex: none; width: 20px; height: 20px; }
+.bubble .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.bubble .songs .tap { cursor: pointer; }
+.bubble p { margin: 10px 0 0; }
+.bubble .note { font-size: 14px; }
+.talk-when { align-self: center; margin: 8px 0 0; color: var(--grey); font-size: 13px; }
+.thinking { display: flex; gap: 6px; padding: 17px 18px; }
+.thinking i { width: 8px; height: 8px; border-radius: 50%; background: var(--grey); animation: nod 1.1s ease-in-out infinite; }
+.thinking i:nth-child(2) { animation-delay: 140ms; } .thinking i:nth-child(3) { animation-delay: 280ms; }
+@keyframes nod { 0%, 60%, 100% { transform: none; opacity: .5; } 30% { transform: translateY(-5px); opacity: 1; } }
+.talk-work { display: flex; align-items: center; gap: 12px; margin-top: 10px; padding: 6px 6px 6px 14px; border-radius: 10px; background: var(--tint); font-weight: 600; }
+.talk-work[hidden], .talk-tries[hidden] { display: none; }
+.talk-work .grow { min-width: 0; }
+.talk-tries { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.talk-type { display: flex; align-items: flex-end; gap: 8px; margin-top: 12px; padding: 5px; border: 1px solid var(--line); border-radius: 16px; background: var(--row); }
+.talk-type:focus-within { border-color: var(--accent); }
+.talk-type textarea { flex: 1 1 auto; min-width: 0; min-height: 44px; height: 44px; max-height: 140px; margin: 0; padding: 10px 14px; border: 0; background: none; outline: 0; box-shadow: none; resize: none; font: inherit; line-height: 1.45; color: inherit; overflow: auto; }
+.talk-type .btn { flex: none; min-height: 44px; }
+.rules li { flex-wrap: nowrap; }
+.rules .grow { min-width: 0; }
+.rules .none { color: var(--grey); }
+.days { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 5px; margin: 14px 0 4px; }
+.day { min-height: 44px; padding: 0; border: 1px solid var(--edge); border-radius: 10px; background: var(--row); color: var(--text); font: 600 14px/1 var(--font); cursor: pointer; transition: background-color 180ms, color 180ms; }
+.day[aria-pressed="true"] { background: var(--lift); border-color: var(--grey); }
+.time-of { display: flex !important; align-items: center; justify-content: space-between; gap: 12px; margin: 10px 0 0; font-weight: 600; }
+.time-of input { margin: 0 !important; width: auto; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--row); color: inherit; font: inherit; }
+:root[data-theme="dark"] .time-of input { color-scheme: dark; }
+.panel > .btn.wide { width: 100%; margin-top: 12px; }
+.part-assist .job .tick { flex: 1 1 auto; }
+.big-switch { margin-top: 6px; font-weight: 600; }
+@media (max-width: 860px) {
+  body[data-page="organize"][data-part="assist"] main > .left { order: 1; }
+  .said { max-width: 94%; }
+  .talk { height: clamp(260px, calc(100dvh - 400px), 700px); }
+}
+.phone .talk { height: max(240px, calc(100dvh - 402px - env(safe-area-inset-bottom, 0px))); }
+.phone body.playing .talk { height: max(240px, calc(100dvh - 476px - env(safe-area-inset-bottom, 0px))); }
+.phone #assistBox .head p { display: none; }
+.phone .talk-tries { flex-wrap: nowrap; overflow-x: auto; margin: 10px -16px 0; padding: 0 16px; scrollbar-width: none; }
+.phone .talk-tries .btn { flex: none; }
+@media (prefers-reduced-motion: reduce) { .bubble, .thinking i { animation: none; } }
+.part-assist .head p:empty { display: none; }
+@media (min-width: 621px) {
+  .parts { min-width: 0; }
+  .parts .tabs { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .parts .tabs button { flex: none; padding: 0 14px; }
+}
+.rule-form { display: grid; gap: 14px; margin-top: 14px; }
+.rule-form > * { margin: 0 !important; }
+.rule-form > [hidden] { display: none !important; }

@@ -1,0 +1,47 @@
+.set .grow { min-width: 0; }
+.set .grey { overflow-wrap: anywhere; }
+.phonecard { margin: 4px 0 12px; }
+.part-folders .set:has(.acts) { flex-wrap: wrap; }
+.part-folders .set:has(.acts) > .grow { flex: 1 0 auto; }
+.part-folders .set .acts { margin: 0; justify-content: flex-end; }
+.choices > h3 + .grey { margin-bottom: 12px; }
+.jobs { display: grid; gap: 4px; margin-top: 6px; }
+.job { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.job .tick { flex: 1 1 260px; align-items: flex-start; padding: 6px 0; }
+.job .tick input { margin-top: 3px; }
+.job b, .job .grey, .nightly .songs b, .nightly .songs .grey { display: block; }
+.job b, .nightly .songs b { font-weight: 600; }
+.job .grey { font-size: 14px; font-weight: 400; }
+.jobpick { margin-top: 14px; }
+.jobpick > summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; cursor: pointer; list-style: none; }
+.jobpick > summary::-webkit-details-marker { display: none; }
+.jobpick[open] > summary .turn { transform: rotate(180deg); }
+.piled { display: grid; gap: 10px; }
+.piled > * { min-width: 0; margin: 0; }
+.job input:disabled ~ span { opacity: .6; }
+.nightly { margin-top: 14px; }
+.nightly .badge { width: 36px; height: 36px; flex: none; }
+.nightly .acts h3 { margin: 0; flex: 1 1 200px; }
+.songs.big li .grow > b, .songs.big li .grow > .grey { display: block; overflow-wrap: anywhere; }
+.songs.big li .grow > b { font-weight: 600; }
+.songs.big li .grow > .grey { font-size: 14px; }
+li.both { display: block !important; }
+li.both .copy + .copy { margin-top: 8px; }
+li.both .why { margin: 8px 0 0; }
+.phonecard { display: flex; flex-wrap: wrap; gap: 10px; padding: 16px 18px; border-radius: 12px; background: var(--row); border: 1px solid var(--edge); }
+.phonecard > div { flex: 1 1 200px; min-width: 0; }
+.phonecard > p { flex: 1 1 100%; margin: 0; font-size: 14px; }
+.phonecard .grey, .phonecard .big { display: block; }
+.phonecard .big { font-size: 22px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; user-select: all; }
+ol.tops { counter-reset: top; padding: 0; margin: 0; list-style: none; }
+ol.tops li { flex-wrap: nowrap; }
+ol.tops li { counter-increment: top; }
+ol.tops li::before { content: counter(top); flex: none; width: 1.6em; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
+.phonecard[hidden], .nightly[hidden], .jobs [hidden] { display: none; }
+.phonecard { gap: 14px 20px; align-items: center; }
+.phonecard > .qr { flex: 0 0 auto; width: 196px; }
+.qr svg { display: block; width: 100%; border-radius: 10px; }
+.qr-words { display: grid; gap: 12px; }
+.qr-words > b { margin-bottom: -10px; }
+.phonecard .qr-words .big { font-size: 19px; }
+@media (max-width: 620px) { .phonecard > .qr { margin: 0 auto; } }
