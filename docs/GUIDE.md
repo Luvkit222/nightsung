@@ -16,8 +16,8 @@ The app remembers your songs and their covers, so when you start it again they s
 
 There are two downloads on the [Releases page](https://github.com/Luvkit222/nightsung/releases). Both hold the same app.
 
-- **The setup** (`Nightsung-Setup-1.2.1.exe`): double-click it, pick the folder you want, tick **Put a shortcut on the desktop** if you want one, and click **Install**. To remove the app, use **Settings > Apps** in Windows. Your music, settings and playlists stay.
-- **The zip** (`Nightsung-1.2.1.zip`): nothing is installed. Unpack all of it into a folder of your own and double-click **Nightsung** in there. To remove it, delete the folder.
+- **The setup** (`Nightsung-Setup-1.3.0.exe`): double-click it, pick the folder you want, tick **Put a shortcut on the desktop** if you want one, and click **Install**. To remove the app, use **Settings > Apps** in Windows. Your music, settings and playlists stay.
+- **The zip** (`Nightsung-1.3.0.zip`): nothing is installed. Unpack all of it into a folder of your own and double-click **Nightsung** in there. To remove it, delete the folder.
 
 It needs Python 3.11 or newer; if that's missing, the setup tells you how to get it from the Microsoft Store.
 
@@ -36,6 +36,8 @@ New versions come from this project's page on GitHub. A copy with a `.git` folde
 ## Start it
 
 Open **Nightsung** from its desktop icon or the Start menu. No icon yet? Go to **Settings** and click **Add icon**: you get one on your desktop.
+
+The first time, five short screens help you set it up. You can skip each of them, and closing the app halfway is fine: it goes on where you were. To see them again: **Settings > General > Opening the app > The setup screens**.
 
 Does the bottom of the menu say **Needs setup**? Click that, then **Set up** under Download engine, and wait a few minutes. That gets the free helper programs that download and tag music.
 
@@ -104,6 +106,19 @@ Some file types, such as WMA, can't be played here. The app says so.
 Show the song big and choose **Visualizer** (key 4). Pick a scene at the bottom: Event Horizon, Turntable, Your covers, Sound city, Stardust or Rings of light. **Take turns** changes it every 45 seconds. It listens to the music as it plays, so it stands still while the music plays on another device.
 
 The cover on the big player has depth: it drifts slowly and follows your mouse. **Settings > Playback & lyrics > Moving covers** switches that off.
+
+## Drag songs in
+
+Drag songs or whole folders onto the window, on any page. (Or click the arrow next to Refresh in your library.) Nothing is added yet: first you get to look through them.
+
+- **On the left** are the artists. The tabs show what's **New**, what you **Have already**, and what **Needs a name**.
+- **Listen** to a song before you add it. The pen changes its name, artist or album, also for all the others that came with it.
+- **Songs you have already** show yours next to the new one, with length and quality. Skip it, swap yours for the new one, or keep both. **Swap mine for the better ones** does that for every song that sounds better than yours.
+- **Goes to** says which folder each song ends up in. Choose **Keep my folders** to leave them in the folders they came in.
+- Put them in a playlist right away, an old or a new one.
+- With the keyboard: arrow keys move, Space ticks, Enter listens.
+
+Nightsung works with copies, so your own files stay where they are. What you added can be undone under **Organize, Clean up**. When you swap a song, your old copy goes to the Recycle Bin.
 
 ## Copy your Spotify playlists
 

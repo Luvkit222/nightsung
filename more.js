@@ -1340,7 +1340,7 @@
     const acts = mySwitch("Show changes as they happen", "Songs fly to their new folders and names type themselves in, under Organize.", () => MD.kept("acts", "1") === "1", on => MD.keep("acts", on ? "1" : "0"));
     const launchRow = el("div", "set sync-set"), launchWords = el("span", "grow");
     launchWords.append(el("b", "", "What plays when it opens"), el("span", "grey", "It takes about three seconds. Click it or press a key to skip it. Off opens the app quickest."));
-    launchRow.append(launchWords, launches());
+    launchRow.append(launchWords, launches()); MD.launchCards = launches;
     const app = part("Opening the app", MD.buttonRow("An icon on your desktop", "Double-click it to open Nightsung, with no browser needed.", "Add icon", ev => { const b = ev.currentTarget; wait(b, "Adding…", () => go("shortcut", {})).then(r => toast(r.message)); }));
     const anim = part("Animations", acts), launchPart = part("Launch animation", launchRow);
     const tempoPart = part("Tempo", MD.switchRow("auto_tempo", "Work out each song's tempo and key", "For the Tempo and Key columns under Songs, and for songs that mix well. It listens to a bit of each song while the app is otherwise quiet. Nothing is written into your music files."));

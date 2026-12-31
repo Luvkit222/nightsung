@@ -77,6 +77,13 @@ class Songbook:
             self.step = "Looking through your music… %s songs so far" % format(n, ",")
         self.changed()
 
+    def _tell_reading(self, n):
+        """The second time through: opening each file, which can take minutes on a slow drive."""
+        with self.lock:
+            many = len(self.songs)
+            self.step = "Reading albums and covers… %s%s" % (format(n, ","), " of %s songs" % format(many, ",") if many >= n else " songs so far")
+        self.changed()
+
     # ---- the songs as they were last time ---------------------------------------
     SAVED_KEYS = ("file", "title", "artist", "home", "album", "track", "seconds", "genre", "art", "year", "spotify",
                   "version", "review", "tagged", "locked")
@@ -147,7 +154,7 @@ class Songbook:
                 self.songs, self.root = quick, str(root)
                 self.run += 1
             self.changed()
-        songs, cache, _ = organizer.scan(root, known, self._tell, lambda: self.stopping, full=True)
+        songs, cache, _ = organizer.scan(root, known, self._tell_reading, lambda: self.stopping, full=True)
         if self.stopping:
             return None
         self.cleanup._keep_cache(root, cache)
@@ -326,7 +333,7 @@ class Songbook:
             self.save_moods()
             self._write_lists([p for p in self.lists if set(p["files"]) & set(moved.values())])
         with self.lock:
-            self.songs = songs
+            self.songs = [s for s in songs if not s["file"].startswith("_")]      # Undo put it back where the library doesn't look
             self.run += 1
         self.changed()
         if many and songs:

@@ -21,7 +21,7 @@
     }
     return behind.rgb || [8, 6, 5];
   }
-  const wanted = () => !body.classList.contains("np-on") ? numbers(getComputedStyle(menu).backgroundColor) : body.dataset.np === "visual" ? [5, 5, 6] : backdrop();
+  const wanted = () => body.classList.contains("welcoming") ? numbers(getComputedStyle(document.querySelector(".welcome")).backgroundColor) : !body.classList.contains("np-on") ? numbers(getComputedStyle(menu).backgroundColor) : body.dataset.np === "visual" ? [5, 5, 6] : backdrop();
   function send() {
     const c = hex(wanted());
     if (c !== told) { told = c; window.open("/nightsung/bar?c=" + c); }
@@ -34,5 +34,5 @@
   const eye = new MutationObserver(follow);
   eye.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme"] }); eye.observe(body, { attributes: true, attributeFilter: ["class", "data-np"] });
   document.addEventListener("md-tone", follow); lib.media.addEventListener("loadedmetadata", follow); follow();
-  MD.titlebar = { wanted: () => hex(wanted()), told: () => told };
+  MD.titlebar = { follow, wanted: () => hex(wanted()), told: () => told };
 })();

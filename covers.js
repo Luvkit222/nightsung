@@ -155,9 +155,12 @@
     const rows = $("controlRows"); if (!rows || !rows.children.length) return; if ($("coverLooks")) { tryOut($("coverLooks").querySelector(".cover-try")); return; } const colours = [...rows.children].find(n => (n.querySelector("h3") || {}).textContent === "Colours"); if (!colours) return;
     const part = el("section", "choices"), show = el("div", "cover-try"); part.id = "coverLooks"; part.append(el("h3", "", "Album covers"), el("p", "grey", "How covers look everywhere in the app. To change the picture itself, right-click an album, a song or a playlist and choose Design a cover."));
     part.append(show); tryOut(show);
-    for (const k in LOOK) { const r = el("div", "set cover-set"), g = el("div", "design-chips"); g.setAttribute("role", "radiogroup"); g.setAttribute("aria-label", LOOK[k][0]); LOOK[k][1].forEach(([v, n]) => { const b = el("button", "chip", n); b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", now[k] === v); b.addEventListener("click", () => { set(k, v); [...g.children].forEach(x => x.setAttribute("aria-checked", x === b)); }); g.append(b); }); r.append(el("b", "", LOOK[k][0]), g); part.append(r); }
+    for (const k in LOOK) part.append(row(k));
     colours.after(part); if (MD.newSettings) MD.newSettings();
   }
+  function row(k) {
+    const r = el("div", "set cover-set"), g = el("div", "design-chips"); g.setAttribute("role", "radiogroup"); g.setAttribute("aria-label", LOOK[k][0]); LOOK[k][1].forEach(([v, n]) => { const b = el("button", "chip", n); b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", now[k] === v); b.addEventListener("click", () => { set(k, v); [...g.children].forEach(x => x.setAttribute("aria-checked", x === b)); }); g.append(b); }); r.append(el("b", "", LOOK[k][0]), g); return r;
+  }
   MD.draws.push(() => { if (lib.songs().length) settings(); }); document.addEventListener("md-page", settings);
-  MD.covers = { design, forSongs, forList: (p, songs) => design({ list: p, songs, title: p.name }), draw, look: () => ({ ...now }), set, IDEAS, BASE };
+  MD.covers = { design, forSongs, forList: (p, songs) => design({ list: p, songs, title: p.name }), draw, look: () => ({ ...now }), set, row, IDEAS, BASE };
 })();

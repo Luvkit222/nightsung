@@ -179,13 +179,16 @@ def scan(root, cache, tell=lambda n: None, stopped=lambda: False, quick=False, f
             old = cache.get(key)
             cloud = getattr(st, "st_file_attributes", 0) & 0x401000
             unread_yet = False
+            if old and tuple(old[1][:3]) == ("", [], 0) and not quick:
+                old = None                  # nothing could be read last time (before Set up, for one): try again
             if old and old[0] == stamp and (len(old[1]) >= len(NO_TAGS) or not full or quick):
                 tags, fresh[key] = old[1], old
             elif cloud or quick:            # only in the cloud: reading it would download it
                 tags, unread_yet = list(NO_TAGS), not cloud
             else:
                 tags = list(read_tags(path))
-                fresh[key] = [stamp, tags]
+                if tags[2] or tags[0] or tags[1]:       # an empty answer isn't worth remembering
+                    fresh[key] = [stamp, tags]
             songs.append(local_song(key, *tags[:4]))
             if unread_yet:
                 songs[-1]["unread"] = True

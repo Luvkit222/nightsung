@@ -59,7 +59,7 @@
     }
     function draw() {
       if (over || !body.bar) return; const s = (more() || {}).copied || {};
-      if (s.status === "running") { put(body.bar.say, (s.step || "Working…") + (s.total > 1 ? " " + (s.at + 1) + " of " + s.total : "")); body.bar.bar.classList.toggle("unknown", !(s.total > 1)); body.bar.fill.style.width = s.total > 1 ? s.at / s.total * 100 + "%" : ""; return; }
+      if (s.status === "running") { put(body.bar.say, (s.step || "Working…") + (s.total > 1 ? " " + (s.at + 1) + " of " + s.total : "")); body.bar.bar.classList.toggle("unknown", !(s.total > 1)); body.bar.fill.style.transform = s.total > 1 ? "scaleX(" + s.at / s.total + ")" : ""; return; }
       if (!s.told) return; onDraw = null; body.bar = null; sh.say(""); body.replaceChildren(el("p", "", s.told)); sh.foot(btn("Copy another", () => { sh.close(); open(); }), btn("See my playlists", () => { sh.close(); if (MD.openLists) MD.openLists(); }, { main: true }));
     }
     help(); if (link) { input.value = link; look.click(); } else input.focus();

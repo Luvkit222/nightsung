@@ -31,6 +31,14 @@
     : "/api/song/" + what + "?t=" + encodeURIComponent(TOKEN) + (what === "file" && fresh ? "&n=" + fresh : "") + "&file=" + encodeURIComponent(file);
   const library = () => { const s = window.MD.state(); return s && s.library || null; };
 
+  /** Songs are here, but not one album: why? */
+  function noAlbums(l, working) {
+    if (working) return l && l.step || "Reading albums and covers…";
+    const setup = (window.MD.state() || {}).setup || {};
+    if (setup.state !== "ready" && setup.state !== "checking") return "Your songs are here. To see their albums and covers, click Needs setup in the menu, then Set up. You do that once.";
+    return "None of your songs say which album they're on. You find all of them under Songs.";
+  }
+
   // ---- Your songs --------------------------------------------------------------------
   let songs = [], byFile = new Map(), run = -1, loading = false, tempos = {}, keys = {}, tempoN = -1, tempoAsking = false;
   // each song's tempo comes separately: it's worked out in the background, a few at a time
@@ -187,7 +195,8 @@
     if (none) put($("libNone"), !served ? "Your songs show up here when the app is running. Click one to play it." :
       l && l.error ? l.error : working || loading || !l ? l && l.step || "Looking through your music…" :
       noLiked ? "No liked songs yet. Click the heart on the player, or right-click a song, to add one." :
-      searched || inside || window.MD.libKeep ? "No songs match that." : "There are no songs in your music library folder yet.");
+      searched || inside || window.MD.libKeep ? "No songs match that." :
+      songs.length && group === "albums" ? noAlbums(l, working) : "There are no songs in your music library folder yet.");
     page.querySelectorAll("[data-group]").forEach(b => b.setAttribute("aria-pressed", b.dataset.group === group));
     page.querySelectorAll("[data-look]").forEach(b => b.setAttribute("aria-pressed", b.dataset.look === look));
     $("libOnly").setAttribute("aria-pressed", only);

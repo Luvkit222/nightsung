@@ -95,7 +95,7 @@ VIDEO_MARK = "@@VIDEO@@"       # ...and videos.py
 VIDEOS_WAIT = "Music videos have to wait until YouTube is back. Click Try again then."
 FINDER_FILE = APP_DIR / "songfinder.py"        # looks up a song's words
 FIND_MARK = "@@FIND@@"
-PAGE_PARTS = {"/launch.js": "text/javascript", "/gapless.js": "text/javascript", "/cards.js": "text/javascript", "/studio.js": "text/javascript", "/visual.js": "text/javascript", "/depth.js": "text/javascript", "/studio.css": "text/css", "/copylists.js": "text/javascript", "/covers.js": "text/javascript", "/titlebar.js": "text/javascript", "/covers.css": "text/css", "/insync.js": "text/javascript", "/library.js": "text/javascript", "/library.css": "text/css", "/more.js": "text/javascript", "/more.css": "text/css",
+PAGE_PARTS = {"/launch.js": "text/javascript", "/gapless.js": "text/javascript", "/cards.js": "text/javascript", "/studio.js": "text/javascript", "/visual.js": "text/javascript", "/depth.js": "text/javascript", "/studio.css": "text/css", "/copylists.js": "text/javascript", "/covers.js": "text/javascript", "/titlebar.js": "text/javascript", "/welcome.js": "text/javascript", "/dropin.js": "text/javascript", "/dropin.css": "text/css", "/welcome.css": "text/css", "/covers.css": "text/css", "/insync.js": "text/javascript", "/library.js": "text/javascript", "/library.css": "text/css", "/more.js": "text/javascript", "/more.css": "text/css",
               "/newer.js": "text/javascript", "/latest.js": "text/javascript", "/latest.css": "text/css",
               "/assist.js": "text/javascript", "/assist.css": "text/css",
               "/phone.js": "text/javascript", "/phone.css": "text/css",
@@ -156,6 +156,7 @@ OPTIONS = {
     "tell_ready": (True, None),                             # a Windows message when a download is done
     "cover_colours": (True, None),                          # the page takes on the colours of the cover that's playing
     "launch": ("hole", ("hole", "record", "covers", "city", "stars", "rings", "surprise", "simple", "off")),   # what plays while the app starts (launch.js)
+    "welcome": (0, (0, 1, 2, 3, 4, 5)),                     # the screens of the first start (welcome.js): the one you're on, 0 once they're done
     "discord": (False, None),                              # the song you're playing in your Discord status (presence.py)
     "discord_id": ("", None),
     "stay_open": (False, None),                             # keep going when its window is closed
@@ -293,8 +294,17 @@ def child_env(args=()):
     return env
 
 
+def music_folder():
+    """The user's real Music folder."""
+    return _known_folder("{4BD8D571-6D19-48D3-BE97-422220080E43}", "Music")
+
+
 def downloads_folder():
     """The user's real Downloads folder (even if it was moved)."""
+    return _known_folder("{374DE290-123F-4565-9164-39C4925E467B}", "Downloads")
+
+
+def _known_folder(ident, name):
     if IS_WINDOWS:
         try:
             import uuid
@@ -308,7 +318,7 @@ def downloads_folder():
                     ("Data4", ctypes.c_ubyte * 8),
                 ]
 
-            u = uuid.UUID("{374DE290-123F-4565-9164-39C4925E467B}")
+            u = uuid.UUID(ident)
             guid = GUID(u.fields[0], u.fields[1], u.fields[2],
                         (ctypes.c_ubyte * 8).from_buffer_copy(u.bytes[8:]))
             out = ctypes.c_wchar_p()
@@ -320,7 +330,7 @@ def downloads_folder():
                     return Path(value)
         except Exception:
             pass
-    return Path.home() / "Downloads"
+    return Path.home() / name
 
 
 def simple_name(text):
@@ -715,6 +725,7 @@ def far_too_many(missing, have):
 
 class App:
     check_link = staticmethod(check_link)
+    music_folder = staticmethod(music_folder)
 
     def __init__(self):
         self.lanes = 0                  # songs downloading at once right now, when that's automatic
@@ -747,6 +758,8 @@ class App:
         self.live_moved = 0       # ...and when only a song's progress does
 
         settings = load_settings()
+        if not settings and not any(SETTINGS_FILE.with_name(n).exists() for n in ("likes.json", "songs_cache.json", "playlists.json", "plays.json")):
+            settings["welcome"] = 1                         # somebody new
         if not settings.get("save_folder"):
             default = downloads_folder() / "Music Downloads"
             try:
@@ -1267,6 +1280,19 @@ class App:
             self.setup_running = False
             self.version += 1
             self.cond.notify_all()
+        self._read_again()
+
+    def _read_again(self):
+        """Set up brought what reads the albums and covers: this program can use it right away, and looks at your music again."""
+        import importlib
+        import site
+        try:
+            site.addsitedir(site.getusersitepackages())      # a folder made just now isn't known here yet
+            importlib.invalidate_caches()
+            import mutagen  # noqa: F401
+        except Exception:
+            return
+        self.book.look(True)
 
     # ---- the queue ------------------------------------------------------
     def add_links(self, text, fmt, videos=None):
@@ -2418,6 +2444,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self._send_bytes(body, "image/png" if body[:4] == b"\x89PNG" else "image/jpeg", "private, max-age=604800")
             else:
                 self.send_error(404)
+        elif path in ("/api/drop/song", "/api/drop/art"):      # a song that was dragged in, before it's filed
+            query = urllib.parse.parse_qs(self.path.partition("?")[2])
+            one = lambda name: (query.get(name) or [""])[0]
+            if self._token() != APP.token or not self._is_token(one("t")):
+                self.send_error(403)
+                return
+            file = APP.more.dropped.file(one("id"), int(one("n"))) if one("n").isdigit() else None
+            picture = tagger.cover(file) if file and path.endswith("art") else None
+            if file and path.endswith("song"):
+                self._send_media(file)
+            elif picture:
+                self._send_bytes(picture[1], picture[0] if picture[0].startswith("image/") else "image/jpeg", "private, max-age=3600")
+            else:
+                self.send_error(404)
         elif path == "/api/copy":              # another version of a song, to listen to first
             query = urllib.parse.parse_qs(self.path.partition("?")[2])
             if not self._is_token((query.get("t") or [""])[0]):
@@ -2508,6 +2548,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_error(403)
             return
         path = self.path.split("?", 1)[0]
+        if path == "/api/drop":
+            self._drop()
+            return
         data = self._read_json()
         if path == "/api/show":
             with APP.lock:
@@ -2677,6 +2720,23 @@ class Handler(http.server.BaseHTTPRequestHandler):
                              "message": msg})
         else:
             self.send_error(404)
+
+    def _drop(self):
+        """A copy of one song that was dragged into the window (dropin.js). Not from a phone."""
+        query = urllib.parse.parse_qs(self.path.partition("?")[2])
+        one = lambda name: (query.get(name) or [""])[0]
+        size, n = self.headers.get("Content-Length") or "", one("n")
+        if self._token() != APP.token or not size.isdigit() or not n.isdigit():
+            self.close_connection = True
+            self.send_error(403)
+            return
+        try:
+            APP.more.dropped.take(one("id"), int(n), one("name"), self.rfile.read, int(size))
+            answer = {"ok": True}
+        except Exception as exc:
+            self.close_connection = True                 # the rest of the file is still on its way
+            answer = {"ok": False, "message": str(exc) if isinstance(exc, organizer._Plain) else library_sorter.plain_reason(exc).capitalize() + "." if isinstance(exc, OSError) else "That one couldn't be copied."}
+        self._send_json(answer)
 
     def _song(self, what, data):
         """The Library page's buttons."""

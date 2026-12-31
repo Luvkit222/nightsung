@@ -1,0 +1,30 @@
+/* Songs dragged into the window (dropin.js). */
+dialog.sheet.dropin { width: min(1080px, 96vw); height: min(88vh, 900px); }
+.dropin .sheet-in { display: flex; flex-direction: column; gap: 12px; flex: 1; overflow: hidden; }
+.dropin .meter { margin: 0; } .drop-step, .drop-keys { margin: 0; }
+.drop-tools { display: flex; gap: 14px; align-items: center; } .drop-tools[hidden], .drop-quick[hidden] { display: none; }
+.drop-tools .tabs { flex: none; } .drop-tools .tabs button { white-space: nowrap; } .drop-tools input { min-width: 0; margin: 0; }
+.drop-tools .tabs button[aria-current] { background: var(--lift); color: var(--text); }
+.drop-quick { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; } .drop-keys { margin-left: auto; font-size: 14px; }
+.drop-cols { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px; min-height: 0; flex: 1; } .drop-cols.one { grid-template-columns: minmax(0, 1fr); }
+.drop-who { list-style: none; margin: 0; padding: 0 4px 0 0; overflow: auto; scrollbar-width: thin; } .drop-who[hidden] { display: none; }
+.drop-who button { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; padding: 6px 10px 6px 6px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.drop-who button:hover { background: var(--tint); } .drop-who button[aria-current] { background: var(--lift); font-weight: 600; }
+.drop-who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .drop-who .art { width: 34px; height: 34px; border-radius: 50%; }
+.drop-list { overflow: auto; min-height: 0; padding-right: 6px; scrollbar-width: thin; } .drop-list > section + section { margin-top: 10px; }
+.drop-list header { display: grid; grid-template-columns: 20px 52px minmax(0, 1fr); align-items: center; gap: 12px; padding: 4px 8px 8px; } .drop-list header .art { width: 52px; height: 52px; }
+.drop-list header :is(b, span) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .drop-list input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.drop-song { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 8px; border-radius: 10px; }
+.drop-song:hover { background: var(--tint); } .drop-song:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.drop-words > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .drop-words .grey { font-size: 14px; } .drop-to { opacity: .8; }
+.drop-why { color: var(--short); font-size: 14px; } .drop-song:is(.is-have, .is-twice, .is-name):not(:hover) .drop-words > b { color: var(--grey); }
+.drop-side { display: flex; gap: 6px; } .drop-side .btn { opacity: 0; } .drop-song:is(:hover, :focus, :focus-within) .drop-side .btn, .is-name .drop-side .round { opacity: 1; }
+.drop-mine { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px; border-radius: 8px; background: var(--row); font-size: 14px; } .drop-mine > span { flex: 1; min-width: 180px; }
+.drop-song.better .drop-mine { box-shadow: inset 3px 0 0 var(--good); }
+.dropin > .two { align-items: center; flex-wrap: wrap; } .dropin > .two select { flex: 0 1 auto; max-width: 260px; margin: 0; } .dropin > .two select + select { margin-right: auto; }
+.drop-told { font-size: 18px; line-height: 1.5; margin: 6px 0 0; }
+dialog.sheet.dropin.done { width: min(560px, 94vw); height: fit-content; }
+.drop-wall { display: flex; flex-wrap: wrap; gap: 8px; } .drop-wall img { width: 72px; height: 72px; object-fit: cover; border-radius: 6px; }
+.drop-song.alone { grid-template-columns: 20px 52px minmax(0, 1fr) auto; } .drop-song.alone > .art { width: 52px; height: 52px; } .drop-song.alone .drop-mine { grid-column: 3 / -1; }
+.drop-music { z-index: 5; }
+@media (max-width: 860px) { .drop-cols { grid-template-columns: minmax(0, 1fr); } .drop-who { display: flex; max-height: 52px; } .drop-keys { display: none; } }

@@ -43,6 +43,7 @@ import swapper
 import studio
 import presence
 import copylists
+import dropped
 import sweep
 import tagger
 import all_words
@@ -116,6 +117,7 @@ class Extras(latest.Latest, newest.Newest):
         self.tempos = tempo.Tempos(app, self)
         self.studio, self.presence = studio.Studio(app, self), presence.Presence(app, app.changed)
         self.copied = copylists.Copied(app, self)
+        self.dropped = dropped.Dropped(app, self)
         self.rhythms, self.wordtimes = rhythm.Rhythms(self), wordtimes.WordTimes(self)
         self.all_words = all_words.AllWords(app, self)
         self.start_latest()
@@ -225,7 +227,7 @@ class Extras(latest.Latest, newest.Newest):
     def snapshot(self):
         return {"v": 6, "assist": self.assistant.snapshot(), "cloud": self.cloud.snapshot(), "elsewhere": self.elsewhere.snapshot(), "scdl": self.scdl.snapshot(), "cast": self.casting.snapshot(), "update": self.updater.snapshot(),"new": self.new.snapshot(), "find": self.finder.snapshot(), "getting": self.getting.snapshot(), "hint": self.hints.now, "ai": self.ai.snapshot(), "smart": self.smart.snapshot(), "sweep": self.sweep.snapshot(),
                 "checkup": self.checkup.snapshot(), "lost": self.lost.snapshot(), "sound": dict(self.sound_state),
-                "sync": dict(self.sync, ready=self.sync_ready, waiting=len(self.sync_queue)), "exact": self.wordtimes.snapshot(), "tempo": self.tempos.snapshot(), "studio": self.studio.snapshot(), "copied": self.copied.snapshot(), "discord": self.presence.snapshot(), "allwords": self.all_words.snapshot(), **self.latest_snapshot(), **self.newest_snapshot()}
+                "sync": dict(self.sync, ready=self.sync_ready, waiting=len(self.sync_queue)), "exact": self.wordtimes.snapshot(), "tempo": self.tempos.snapshot(), "studio": self.studio.snapshot(), "copied": self.copied.snapshot(), "dropped": self.dropped.snapshot(), "discord": self.presence.snapshot(), "allwords": self.all_words.snapshot(), **self.latest_snapshot(), **self.newest_snapshot()}
 
     def close(self):
         self.closing = self.sweep.stopping = self.checkup.stopping = self.new.stopping = self.cloud.stopping = self.elsewhere.stopping = True
@@ -1693,6 +1695,26 @@ class Extras(latest.Latest, newest.Newest):
         with self.lock:
             return {"lists": [{"id": p["id"], "name": p["name"], "files": p["files"], "when": p.get("when") or "", **self.copied.about(p["id"])} for p in self.book.lists]}
 
+    # songs dragged into the app (dropped.py)
+    def do_drop_open(self, data):
+        size = data.get("size")
+        return {"id": self.dropped.open(size if isinstance(size, int) and size > 0 else 0)}
+
+    def do_drop_rows(self, data):
+        return {"rows": self.dropped.rows(str(data.get("id") or ""), data.get("edits") if isinstance(data.get("edits"), dict) else {}, data.get("keep") is True)}
+
+    def do_drop_file(self, data):
+        d = {k: data.get(k) if isinstance(data.get(k), dict) else {} for k in ("picks", "edits")}
+        return self.dropped.start(str(data.get("id") or ""), d["picks"], d["edits"], data.get("keep") is True, library_sorter.safe_name(str(data.get("list") or "").strip())[:100].strip() if data.get("list") else "")
+
+    def do_drop_added(self, data):
+        with self.dropped.lock:
+            return {"files": list(self.dropped.state["added"])}
+
+    def do_drop_close(self, data):
+        self.dropped.close(str(data.get("id") or ""))
+        return {"message": ""}
+
     # playlists copied from Spotify (copylists.py)
     def do_copy_look(self, data):
         return self.copied.look(data.get("link"))
@@ -1799,6 +1821,21 @@ class Extras(latest.Latest, newest.Newest):
         return {}
 
     # ---- an icon on the desktop ------------------------------------------------------------------------------------------------
+    def do_welcome_music(self, data):
+        """Is there music in Windows' own Music folder? Looks for two seconds at most."""
+        folder, n, end = self.app.music_folder(), 0, time.time() + 2
+        for _, dirs, files in os.walk(folder):
+            n += sum(library_sorter.is_audio(Path(f)) for f in files)
+            if time.time() > end or n >= 5000:
+                return {"folder": str(folder), "songs": n, "more": True, "now": str(folder) == str(self.book.library())}
+        return {"folder": str(folder), "songs": n, "more": False, "now": str(folder) == str(self.book.library())}
+
+    def do_welcome_use(self, data):
+        folder = self.app.music_folder()
+        if not folder.is_dir():
+            raise Plain("Your Music folder can't be found.")
+        self.app.set_folder(str(folder))
+
     def do_shortcut(self, data):
         import subprocess
         here = Path(__file__).resolve().parent

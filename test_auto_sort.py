@@ -1915,7 +1915,7 @@ def _(root):
 # What the page doesn't offer on a phone, and what a phone may not do.
 AT_THE_PC = set("""show setup check open_folder pick_folder quit match_file song_show more_ai_key more_backup_choose more_carry_choose more_phone_code
 more_phone_here more_phone_off more_phone_on more_phone_qr more_scdl_install more_launch_covers more_shortcut more_song_folder more_sync_setup more_update_check more_update_now""".split())
-OPTIONS_AT_THE_PC = {"phone", "start_button", "ai_address", "auto_tempo", "auto_update", "launch", "discord", "discord_id"}
+OPTIONS_AT_THE_PC = {"phone", "welcome", "start_button", "ai_address", "auto_tempo", "auto_update", "launch", "discord", "discord_id"}
 
 
 @check("Your phone may ask only for what its page needs: every button is on one list or the other")
@@ -2351,6 +2351,135 @@ def _copying(root, titles):
 
 def _spot(*titles):
     return [{"id": (t + "0" * 22)[:22], "title": t, "artists": ["Ann"], "seconds": 100} for t in titles]
+
+
+@check("Songs dragged in: new ones are filed, ones you have can be swapped or kept, the rest leaves no trace, and Undo works")
+def _(root):
+    import io
+    import dropped
+    import organizer
+    music, tags = Path(root) / "Music", {}
+    mine = music / "Ann" / "Singles" / "Old" / "Old.mp3"
+    mine.parent.mkdir(parents=True)
+    mine.write_bytes(b"mine")
+    blank = organizer.NO_TAGS
+    known = {b"mine": ("Old", ["Ann"], 100), b"better": ("Old", ["Ann"], 101), b"new1": ("One", ["Bo"], 90), b"twin": ("One", ["Bo"], 90), b"noname": ("", [], 50)}
+    read = lambda p: (lambda k: (k[0], k[1], k[2], "", "Set" if k[0] == "One" else "", "", 1 if k[0] == "One" else 0, 0, "", False, "") if k else blank)(known.get(Path(p).read_bytes()))
+    real = organizer.read_tags, dropped.quality, dropped.swapper.put_away
+    gone = []
+    class Clean:
+        busy, status, stopping = False, "idle", False
+        busy_why = staticmethod(lambda: "")
+        leave = staticmethod(lambda files: (set(), set()))
+        moved = staticmethod(lambda m: None)
+        def make(self, work, doing):
+            for w in work:
+                (music / w["to"]).parent.mkdir(parents=True, exist_ok=True)
+                os.rename(music / w["file"], music / w["to"])
+            return True, ""
+    app, x = type("A", (), {})(), type("X", (), {"cleanup": Clean(), "changed": staticmethod(lambda: None)})()
+    app.lock = threading.RLock()
+    app.library_options = lambda: {}
+    book = app.book = type("B", (), {})()
+    book.library, book.lists, book.added, book.followed = lambda: str(music), [], [], []
+    book.path = lambda f: music / f if (music / f).is_file() else None
+    book.find = lambda f: {"title": "Old", "artist": "Ann", "seconds": 100}
+    book._editable = lambda f: True
+    book.add, book.follow = book.added.extend, lambda m, f: book.followed.append((m, f))
+    book.save_list = lambda name, files, ident="": ({"name": name, "files": files}, "")
+    app._owned = lambda r: type("O", (), {"find": staticmethod(lambda s: "Ann/Singles/Old/Old.mp3" if s["title"] == "Old" else "")})()
+    try:
+        organizer.read_tags = read
+        dropped.quality = lambda p: ("FLAC", 2000) if Path(p).suffix == ".flac" else ("MP3 128", 128)
+        dropped.swapper.put_away = lambda r, p: (gone.append(p.name), p.unlink(), "the Recycle Bin")[-1]
+        d = dropped.Dropped(app, x)
+        ident = d.open(10)
+        for n, (name, data) in enumerate((("In/a.mp3", b"new1"), ("In/b.flac", b"better"), ("In/c.mp3", b"twin"), ("In/d.mp3", b"noname"), ("../../x/e.mp3", b"mine"))):
+            d.take(ident, n, name, io.BytesIO(data).read, len(data))
+        for name, size in (("a.exe", 3), ("b.mp3", 0), ("c.mp3", dropped.BIGGEST + 1)):
+            try:
+                d.take(ident, 9, name, io.BytesIO(b"abc").read, size)
+                raise AssertionError("took " + name)
+            except organizer._Plain:
+                pass
+        try:
+            d.take(ident, 8, "cut.mp3", io.BytesIO(b"ab").read, 10)
+            raise AssertionError("half a song")
+        except organizer._Plain:
+            pass
+        rows = {r["n"]: r for r in d.rows(ident)}
+        expect([rows[n]["state"] for n in range(5)], ["new", "have", "twice", "name", "have"], "what each one is")
+        expect((rows[1]["better"], rows[4]["better"], rows[1]["mine"]["file"]), (True, False, "Ann/Singles/Old/Old.mp3"), "a better copy")
+        expect((d.rows(ident, {"3": {"title": "Named", "artist": "Cy"}})[3]["state"], d.rows(ident, keep=True)[0]["to"]), ("new", "In/a.mp3"), "with a name; in your own folders")
+        expect(sorted(p.name for p in music.iterdir()), ["Ann", "_Dropped"], "nothing outside its folder")
+        ok, why = d.start(ident, {"0": "add", "1": "swap", "2": ""}, {}, False, "Party")
+        expect((ok, why), (True, ""), "filed")
+        for _ in range(200):
+            if d.state["status"] == "idle":
+                break
+            time.sleep(0.02)
+        expect(d.state["told"], "1 song added to your library. 1 song swapped for the better one. The old copy is in the Recycle Bin. They're in “Party”.", "what it says")
+        expect((len(book.added), (music / book.added[0]).read_bytes(), gone, (music / "Ann/Singles/Old/Old.flac").read_bytes()), (1, b"new1", ["Old.mp3"], b"better"), "the files")
+        expect(((music / "_Dropped").exists(), d.file(ident, 0)), (False, None), "no copies left")
+        ident = d.open(10)
+        d.take(ident, 0, "a.mp3", io.BytesIO(b"new1").read, 4)
+        d.close(ident)
+        expect((music / "_Dropped").exists(), False, "closed without filing")
+    finally:
+        organizer.read_tags, dropped.quality, dropped.swapper.put_away = real
+
+
+@check("The first start: only somebody new gets the setup screens; music in Windows' own folder is found, and can be used")
+def _(root):
+    import extras
+    real, kept = md.load_settings, md.save_settings
+    note, x = Path(root) / "settings.json", type("X", (), {})()
+    file, md.SETTINGS_FILE = md.SETTINGS_FILE, note
+    try:
+        md.save_settings = lambda s: None
+        for settings, there, want in (({}, "", 1), ({"theme": "dark", "save_folder": str(root)}, "", 0), ({}, "likes.json", 0), ({"welcome": 3, "save_folder": str(root)}, "", 3)):
+            for f in Path(root).glob("*.json"):
+                f.unlink()
+            if there:
+                (Path(root) / there).write_text("{}")
+            md.load_settings = lambda s=settings: dict(s)
+            expect(md.App().option("welcome"), want, "%s %s" % (settings, there))
+    finally:
+        md.load_settings, md.save_settings, md.SETTINGS_FILE = real, kept, file
+    music, used = Path(root) / "Music", []
+    (music / "Album").mkdir(parents=True)
+    for n in ("a.mp3", "b.flac", "c.txt"):
+        (music / "Album" / n).write_bytes(b"x")
+    x.app = type("A", (), {"music_folder": staticmethod(lambda: music), "set_folder": staticmethod(used.append)})
+    x.book = type("B", (), {"library": staticmethod(lambda: Path(root))})
+    expect(extras.Extras.do_welcome_music(x, {}), {"folder": str(music), "songs": 2, "more": False, "now": False}, "songs, not other files")
+    extras.Extras.do_welcome_use(x, {"folder": "C:/other"})
+    expect(used, [str(music)], "only that folder, whatever is asked")
+
+
+@check("A library first looked at before Set up: albums and covers show once it's done, also when an older version remembered nothing")
+def _(root):
+    import organizer
+    music = Path(root) / "My Music" / "An Album"
+    music.mkdir(parents=True)
+    for n in ("A", "B"):
+        (music / (n + ".mp3")).write_bytes(b"x")
+    real, opened = organizer.read_tags, []
+    def tagged(path):
+        opened.append(path.name)
+        return ("T " + path.stem, ["Ann"], 100, "", "An Album", "Ann", 1, 2, "", True, "2020")
+    try:
+        organizer.read_tags = lambda path: organizer.NO_TAGS
+        songs, cache, _ = organizer.scan(root, {}, full=True)
+        expect((len(songs), cache), (2, {}), "an empty answer isn't remembered")
+        stuck = {s["file"]: [[1, int((Path(root) / s["file"]).stat().st_mtime)], list(organizer.NO_TAGS)] for s in songs}
+        organizer.read_tags = tagged
+        songs, cache, _ = organizer.scan(root, json.loads(json.dumps(stuck)), full=True)
+        expect([(s["tags"][4], s["tags"][9]) for s in songs], [("An Album", True)] * 2, "what an older version got stuck on is read again")
+        organizer.scan(root, json.loads(json.dumps(cache)), full=True)
+        expect(sorted(opened), ["A.mp3", "B.mp3"], "songs that could be read aren't opened twice")
+    finally:
+        organizer.read_tags = real
 
 
 @check("Copying a playlist from Spotify: same songs, same order; missing ones take their place later; your own changes stay")
