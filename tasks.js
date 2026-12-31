@@ -8,7 +8,7 @@
   const { el, icon, put, plural, clock, toast, lost, sure } = MD;
   const { btn, wait, field, sheet, busyBar, listen, hearFile, go, more, newer, leaf } = K;
   const lib = MD.lib;
-  const where = f => f.split("/").join(" › ");
+  const where = f => f.replace(/^\*/, "").split("/").join(" › ");
   const names = o => [o.artist, o.title].filter(Boolean).join(" - ");
   const say = (out, text, cls) => out.replaceChildren(el("p", cls || "grey", text));
 

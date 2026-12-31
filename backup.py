@@ -10,10 +10,12 @@ import time
 import traceback
 from pathlib import Path
 
+import places
 import library_sorter
 import organizer
 
 PIECE = 4 << 20
+OTHERS = "Other music folders"
 SPARE = 200 << 20             # room that's left free on the other drive
 
 
@@ -82,6 +84,15 @@ class Backup:
         error, told = "", ""
         try:
             told = self._copy(Path(self.library()), Path(self.to))
+            for name, folder in places.every().items():          # the other music folders, each in one of its own
+                if self.stopping:
+                    break
+                if folder.is_dir():
+                    to = Path(self.to) / OTHERS / name
+                    to.mkdir(parents=True, exist_ok=True)
+                    told += " %s: %s" % (name, self._copy(folder, to))
+                else:
+                    told += " %s isn't plugged in, so it was left out." % name
         except _Full:
             error = "The other drive is full. What's been copied so far is fine."
         except OSError as exc:

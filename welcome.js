@@ -50,14 +50,15 @@
         const pick = btn("Choose a folder…", () => wait(pick, "Choosing…", () => post("/api/pick-folder")).then(r => { if (r && r.ok) { musicSaid = "mine"; read(); } else if (r && r.message) say(r.message); }).catch(lost));
         const none = btn("Start empty", () => { musicSaid = "none"; show(3); });
         const cards = el("div", "welcome-cards"); cards.append(card("folder", "I have music on this PC or a drive", "Choose the folder it's in. Folders inside it count too, and nothing is moved or changed.", pick), card("down", "I don't have any yet", "Nightsung makes a folder for the songs you'll add.", none));
-        main.replaceChildren(title("Where's your music?"), cards, now);
+        const more = MD.places && MD.places.list({ bare: true, added: () => { musicSaid = "mine"; read(); } });       // folders on other drives, and so on
+        main.replaceChildren(title("Where's your music?"), cards, now, ...(more ? [more] : []));
         go("welcome/music", {}).then(r => {                                          // songs in Windows' own Music folder?
           if (at !== 2 || !r || !r.songs || r.now) return;
           const use = btn("Use this folder", () => wait(use, "One moment…", () => go("welcome/use", {})).then(x => { if (x && x.ok !== false) { musicSaid = "mine"; read(); } }).catch(lost), { main: true });
           cards.prepend(card("note", "Use your Windows Music folder", (r.more ? "More than " : "") + plural(r.songs, "song") + " found in " + r.folder, use));
         }).catch(() => {});
         const read = () => { post("/api/songs", { again: true }).catch(() => {}); draw(); };
-        const draw = () => { const s = MD.state() || {}, l = s.library || {}, busy = l.status === "running", n = Math.max(l.count || 0, busy ? +((/([\d,.]+)/.exec(l.step || "") || [])[1] || "0").replace(/\D/g, "") : 0); put(where, s.save_folder || ""); now.hidden = !s.save_folder; put(count, l.error && musicSaid ? l.error : n ? plural(n, "song") + (busy ? " so far…" : " found") : busy ? "Looking…" : musicSaid ? "No songs in it yet" : ""); if (musicSaid === "mine" && go2.textContent !== "Next") { go2.replaceWith(go2 = next()); } };
+        const draw = () => { const s = MD.state() || {}, l = s.library || {}, busy = l.status === "running", n = Math.max((l.count || 0) - (s.places || []).reduce((k, p) => k + (p.songs || 0), 0), busy ? +((/([\d,.]+)/.exec(l.step || "") || [])[1] || "0").replace(/\D/g, "") : 0); put(where, s.save_folder || ""); now.hidden = !s.save_folder; put(count, l.error && musicSaid ? l.error : n ? plural(n, "song") + (busy ? " so far…" : " found") : busy ? "Looking…" : musicSaid ? "No songs in it yet" : ""); if (more) { more.hidden = !(musicSaid === "mine" || again || (s.places || []).length); more.draw(); } if (musicSaid === "mine" && go2.textContent !== "Next") { go2.replaceWith(go2 = next()); } };
         let go2 = btn("Skip", () => show(3)); if (musicSaid === "mine" || again) go2 = next(); acts.append(back(), go2);
         if (musicSaid || again) post("/api/songs", { again: true }).catch(() => {}); draws = draw; draw();
       },

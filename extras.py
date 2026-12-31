@@ -33,6 +33,7 @@ import latest
 import newest
 import library_sorter
 import organizer
+import places
 import releases
 import rhythm
 import rules
@@ -144,6 +145,7 @@ class Extras(latest.Latest, newest.Newest):
         self.cleanup.after = after
         threading.Thread(target=self._words_worker, daemon=True).start()
         threading.Thread(target=self._caretaker, daemon=True).start()
+        threading.Thread(target=self._drives, daemon=True).start()
         self.hints.start()
         if app.settings.get("phone") is True:
             threading.Thread(target=lambda: (self._library(), self.phone.start()), daemon=True).start()
@@ -154,6 +156,17 @@ class Extras(latest.Latest, newest.Newest):
         with app.lock:
             return not (app.quitting or app.setup_running or app.current is not None or app.setup.get("state") != "ready"
                         or any(it["status"] == "waiting" for it in app.queue))
+
+    def _drives(self):
+        """Looks now and then whether a drive with one of the other music folders came or went. (Apart from the caretaker,
+        whose work can take minutes.)"""
+        while not self.closing:
+            time.sleep(5)
+            try:
+                if not self.closing:
+                    self.app.places_back()
+            except Exception:
+                traceback.print_exc()
 
     def _caretaker(self):
         """The things that are done by themselves now and then."""
@@ -404,8 +417,8 @@ class Extras(latest.Latest, newest.Newest):
         place = str(data.get("file") or "")
         if not library_sorter.inside(place):
             raise Plain("That's outside your music folder.")
-        root = Path(self.book.library()).resolve()
-        path = (root / place).resolve() if place else root
+        root = places.home(self.book.library(), place).resolve()
+        path = (root / places.bare(place)).resolve() if place else root
         if path != root and root not in path.parents:
             raise Plain("That's outside your music folder.")
         if path.is_file():
@@ -955,13 +968,13 @@ class Extras(latest.Latest, newest.Newest):
             kept = g["keep"] if g["keep"] in staying else staying[0]
             w = {"file": kept, "tags": {}}
             try:
-                has = tagger.read(root / kept)
-                cover = not tagger.cover(root / kept)
+                has = tagger.read(places.at(root, kept))
+                cover = not tagger.cover(places.at(root, kept))
                 for other in [r["file"] for r in g["songs"] if r["file"] in files]:
-                    for k, v in tagger.read(root / other).items():
+                    for k, v in tagger.read(places.at(root, other)).items():
                         if v and not has[k] and k not in ("track", "album", "albumartist"):      # those go with its own release
                             w["tags"][k] = has[k] = v
-                    picture = tagger.cover(root / other) if cover and "cover" not in w else None
+                    picture = tagger.cover(places.at(root, other)) if cover and "cover" not in w else None
                     if picture:
                         w["cover"] = picture[1]
             except (tagger.CantEdit, OSError):
@@ -1079,14 +1092,15 @@ class Extras(latest.Latest, newest.Newest):
         """Any files of the library, to the Recycle Bin."""
         if self.cleanup.busy:
             return False, "It's already busy."
-        root, n, stuck, gone = Path(self.book.library()).resolve(), 0, "", []
+        main, n, stuck, gone = self.book.library(), 0, "", []
         safe = self.rules.protected(self.songs()) if len(files) > 1 else lambda f: False
         if len(files) > 1 and any(map(safe, files)):
             files, stuck = [f for f in files if not safe(f)], "Some were left alone, because of your rules"
         for f in files:
             if not library_sorter.inside(f):
                 continue
-            path = (root / f).resolve()
+            root = places.home(main, f).resolve()
+            path = places.at(main, f).resolve()
             if root not in path.parents or not path.is_file() or "unreleased" in (p.strip().casefold() for p in f.split("/")[:-1]):
                 continue
             why = songbook.recycle(path)
@@ -1493,7 +1507,7 @@ class Extras(latest.Latest, newest.Newest):
         status = "done"
         try:
             path.write_text(json.dumps({"root": str(self.book.library()), "files": [s["file"] for s in self.songs() if not s["locked"]],
-                                        "store": str(self.sounds_file)}), encoding="utf-8")
+                                        "store": str(self.sounds_file), "places": places.rows()}), encoding="utf-8")
             if self.run("sounds.py", [str(path)], on_line, self.app.readers.add) != 0:
                 status = "error"
         except Exception:
@@ -1694,6 +1708,20 @@ class Extras(latest.Latest, newest.Newest):
         self.copied.settle()
         with self.lock:
             return {"lists": [{"id": p["id"], "name": p["name"], "files": p["files"], "when": p.get("when") or "", **self.copied.about(p["id"])} for p in self.book.lists]}
+
+    # ---- more music folders (places.py) ---------------------------------------------------
+    def do_places_add(self, data):
+        picked, why = self.app.pick("place", str(data.get("from") or ""))
+        if not picked:
+            return False, why
+        name = self.app.add_place(picked)
+        return True, "“%s” is added. Its songs show up as they're read." % name
+
+    def do_places_remove(self, data):
+        return self.app.remove_place(str(data.get("name") or ""))
+
+    def do_places_main(self, data):
+        return self.app.swap_main(str(data.get("name") or ""))
 
     # songs dragged into the app (dropped.py)
     def do_drop_open(self, data):

@@ -21,6 +21,7 @@ from pathlib import Path
 
 import ai as ai_helper
 import genres
+import places
 import library_sorter
 import namer
 import organizer
@@ -944,7 +945,7 @@ class Smart:
                     92 if mine == organizer.version_of(f["title"]) else 65, "Recognised by its sound (Shazam).", f["link"])
 
         self._find({"do": "listen", "engine": str(self.engine), "songs": [
-            {"id": i, "path": str(root / s["file"]), "seconds": s["seconds"]} for i, s in enumerate(songs)]}, on_row)
+            {"id": i, "path": str(places.at(root, s["file"])), "seconds": s["seconds"]} for i, s in enumerate(songs)]}, on_row)
         rest = [s for s in songs if s["file"] not in known]
         if rest and files is not None:
             self._by_name(rest, add)
@@ -983,7 +984,7 @@ class Smart:
         heard = []
         for s in songs:
             self._say("Writing down the words of “%s”…" % (s["title"] or stem_of(s["file"]))[:60])
-            text = self.hear(root / s["file"], s["seconds"], lambda proc: setattr(self, "proc", proc))
+            text = self.hear(places.at(root, s["file"]), s["seconds"], lambda proc: setattr(self, "proc", proc))
             self.proc = None
             if self.stopping:
                 raise Stopped
@@ -1011,7 +1012,7 @@ class Smart:
                                                     "sure": {"type": "integer"}}, "required": ["title", "artist", "seen", "sure"], "additionalProperties": False}
         for s in [s for s in songs if os.path.splitext(s["file"])[1].lower() in songbook.VIDEO]:
             self._say("Looking at “%s”…" % stem_of(s["file"])[:60])
-            picture = stills(root / s["file"], s["seconds"])
+            picture = stills(places.at(root, s["file"]), s["seconds"])
             if not picture:
                 continue
             try:
@@ -1109,7 +1110,7 @@ class Smart:
         for i, s in enumerate(songs):
             if i % 200 == 0:
                 self._say("Looking at the covers you have…", i, len(songs))
-            got = tagger.cover(root / s["file"])
+            got = tagger.cover(places.at(root, s["file"]))
             size = newest.picture_size(got[1]) if got else None
             if size and max(size) < SMALL_COVER:
                 small[s["file"]] = size

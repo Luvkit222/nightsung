@@ -12,6 +12,7 @@ import threading
 import traceback
 from pathlib import Path
 
+import places
 import library_sorter
 import live_sort
 import organizer
@@ -166,7 +167,7 @@ class Clips:
         if not got:
             raise CantGet("The music video couldn't be downloaded. " + live_sort.explain(why[0]))
         old = self.book.video_of(song)
-        place, mine = home.video_place(song["home"] or self._people(song)[0], song["title"], song["album"], root / file)
+        place, mine = home.video_place(song["home"] or self._people(song)[0], song["title"], song["album"], places.at(root, file))
         if mine or kind != "official":
             place = place.with_name(library_sorter.safe_name("%s (%s)" % (song["title"], WORDS[kind])) + ".mp4")
         place = place.with_suffix(got[0].suffix)

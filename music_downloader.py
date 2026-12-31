@@ -59,6 +59,7 @@ import gentle
 import getting
 import keep
 import lanes
+import places
 import library_sorter
 import live_sort
 import meter
@@ -95,7 +96,7 @@ VIDEO_MARK = "@@VIDEO@@"       # ...and videos.py
 VIDEOS_WAIT = "Music videos have to wait until YouTube is back. Click Try again then."
 FINDER_FILE = APP_DIR / "songfinder.py"        # looks up a song's words
 FIND_MARK = "@@FIND@@"
-PAGE_PARTS = {"/launch.js": "text/javascript", "/gapless.js": "text/javascript", "/cards.js": "text/javascript", "/studio.js": "text/javascript", "/visual.js": "text/javascript", "/depth.js": "text/javascript", "/studio.css": "text/css", "/copylists.js": "text/javascript", "/covers.js": "text/javascript", "/titlebar.js": "text/javascript", "/welcome.js": "text/javascript", "/dropin.js": "text/javascript", "/dropin.css": "text/css", "/welcome.css": "text/css", "/covers.css": "text/css", "/insync.js": "text/javascript", "/library.js": "text/javascript", "/library.css": "text/css", "/more.js": "text/javascript", "/more.css": "text/css",
+PAGE_PARTS = {"/launch.js": "text/javascript", "/gapless.js": "text/javascript", "/cards.js": "text/javascript", "/studio.js": "text/javascript", "/visual.js": "text/javascript", "/depth.js": "text/javascript", "/studio.css": "text/css", "/copylists.js": "text/javascript", "/covers.js": "text/javascript", "/titlebar.js": "text/javascript", "/welcome.js": "text/javascript", "/dropin.js": "text/javascript", "/dropin.css": "text/css", "/places.js": "text/javascript", "/welcome.css": "text/css", "/covers.css": "text/css", "/insync.js": "text/javascript", "/library.js": "text/javascript", "/library.css": "text/css", "/more.js": "text/javascript", "/more.css": "text/css",
               "/newer.js": "text/javascript", "/latest.js": "text/javascript", "/latest.css": "text/css",
               "/assist.js": "text/javascript", "/assist.css": "text/css",
               "/phone.js": "text/javascript", "/phone.css": "text/css",
@@ -777,6 +778,7 @@ class App:
         except OSError as exc:
             log_to_file("could not save settings: %r" % exc)
         self.settings = settings
+        places.use(settings.get("places"))      # the music folders besides the main one
         self.readers = set()      # the processes reading Spotify for the Organize page
         self.meter = None         # how far along the queue is, and how long is left
         self.held = {p: v for p, v in (settings.get("held") or {}).items() if os.path.exists(p)}
@@ -863,7 +865,8 @@ class App:
                     "rule": self.option("already"), "versions": self.option("versions"),
                     "length": self.option("length"), "same": dict(self.organizer.same),
                     "different": sorted(self.organizer.different),
-                    "have": [v["id"] for v in self.held.values() if v.get("id")]}
+                    "have": [v["id"] for v in self.held.values() if v.get("id")],
+                    "places": places.rows(), "places_cache": str(SETTINGS_FILE.with_name("places_cache.json"))}
 
     def _owned(self, root):
         note = self.library_note()
@@ -1145,6 +1148,7 @@ class App:
                 "setup_running": self.setup_running,
                 "queue": items,
                 "save_folder": self.settings.get("save_folder", ""),
+                "places": self.place_rows(),
                 "format": self.settings.get("format", "mp3"),
                 "auto_sort": self.settings.get("auto_sort", True),
                 "live_sort": self.settings.get("live_sort", True),
@@ -2035,7 +2039,7 @@ class App:
         home = library_sorter.Library(root, options=self.library_options())
         people = [p for p in re.split(r"\s*[,;/\x00]\s*", song["artist"]) if p] or [song["artist"]]
         place, mine = home.video_place(song["home"] or people[0], song["title"], song["album"],
-                                       root / file)
+                                       places.at(root, file))
         got, why = [], [""]
 
         def on_line(line):
@@ -2150,7 +2154,104 @@ class App:
         if cancelled:                      # Cancel was pressed while it was still starting
             kill_tree(proc)
 
+    # ---- more music folders (places.py) -------------------------------------
+    def place_rows(self):
+        """The other music folders, for the page: how many songs each has, and whether it's there now."""
+        rows = places.rows()
+        if rows:
+            now = time.time()
+            when, there = getattr(self, "_places_seen", (0, {}))
+            if now - when > 5 or set(there) != {r["name"] for r in rows}:         # (asking a drive that sleeps takes a while)
+                there = {r["name"]: os.path.isdir(r["path"]) for r in rows}
+                self._places_seen = (now, there)
+            count = collections.Counter(places.split(s["file"])[0] for s in self.book.songs)
+            rows = [dict(r, there=there[r["name"]], songs=count[r["name"]]) for r in rows]
+        return rows
+
+    def places_back(self):
+        """A drive with one of the other folders was plugged in or taken out: look again."""
+        there = {r["name"]: os.path.isdir(r["path"]) for r in places.rows()}
+        was, self._places_there = getattr(self, "_places_there", there), there
+        if self.book.when and any(there[n] != was.get(n, there[n]) for n in there):
+            self._places_seen = (0, {})
+            self.book.look(again=True)
+
+    def _keep_places(self, rows):
+        with self.lock:
+            self.settings["places"] = rows
+            before = self.settings.setdefault("places_before", {})        # a folder that comes back gets the same name, so playlists and likes still fit
+            before.update({r["path"]: r["name"] for r in rows})
+            save_settings(self.settings)
+            places.use(rows)
+            self._places_seen = (0, {})
+
+    def add_place(self, folder):
+        rows = places.rows()
+        try:
+            folder = places.check(folder, self.settings["save_folder"], rows)
+        except places.CantAdd as exc:
+            raise organizer._Plain(str(exc))
+        name = places.name_for(folder, rows, self.settings.get("places_before"))
+        self._keep_places(rows + [{"name": name, "path": str(folder)}])
+        self._places_changed()
+        return name
+
+    def remove_place(self, name):
+        rows = places.rows()
+        if name not in {r["name"] for r in rows}:
+            return False, "That folder isn't in the list any more."
+        self._keep_places([r for r in rows if r["name"] != name])
+        with self.lock:
+            self.book.songs = [s for s in self.book.songs if places.known(s["file"])]
+            self.book.run += 1
+        self._places_changed()
+        return True, "“%s” is off the list. Its files are still where they were." % name
+
+    def swap_main(self, name):
+        """One of the others becomes the main folder, and the main one joins the others. Playlists, likes and so on go along."""
+        rows = places.rows()
+        new = next((r for r in rows if r["name"] == name), None)
+        if not new or not os.path.isdir(new["path"]):
+            return False, "That folder isn't there now. Plug in its drive first."
+        if self.current is not None or self.setup_running or self.cleanup.busy or self.book.busy:
+            return False, "Wait until the downloads and other work have finished."
+        old = str(Path(self.settings["save_folder"]))
+        others = [r for r in rows if r is not new]
+        was = places.name_for(old, others, self.settings.get("places_before"))
+        files = {s["file"] for s in self.book.songs} | {f for p in self.book.lists for f in p["files"]} | set(self.more.likes)
+        moved = {}
+        for f in files:
+            top, rest = places.split(f)
+            if top in ("", name):
+                moved[f] = rest if top else places.named(was, f)
+        with self.lock:
+            self.settings["save_folder"] = new["path"]
+            self.settings.setdefault("places_before", {})[old] = was
+        self._keep_places(others + [{"name": was, "path": old}])
+        with self.lock:
+            self.book.songs, self.book.root = [dict(s, file=moved.get(s["file"], s["file"])) for s in self.book.songs], new["path"]
+        self._renamed(moved)
+        self.cleanup.after(moved, set())
+        self.organizer.forget_result()
+        self.catalog.forget()
+        self.cleanup.forget()
+        self.more.forget()
+        self._places_changed()
+        return True, "New music goes to “%s” from now on." % name
+
+    def _places_changed(self):
+        self.organizer.forget_result()
+        self.book.look(again=True)
+        self.changed()
+
     def set_folder(self, folder):
+        rows, new = places.rows(), Path(folder).resolve()
+        big = next((r["name"] for r in rows if places._within(new, Path(r["path"]).resolve())), "")
+        if big:
+            raise organizer._Plain("That folder is inside “%s”, one of your other music folders. Remove that one from the list first." % big)
+        stay = [r for r in rows if not places._same(Path(r["path"]).resolve(), new) and not places._within(Path(r["path"]).resolve(), new)]
+        if len(stay) < len(rows):         # it was one of the others, or it holds one of them
+            self._keep_places(stay)
         with self.lock:
             self.settings["save_folder"] = folder
             save_settings(self.settings)
@@ -2252,7 +2353,7 @@ if sys.argv[2] == "file":
 else:
     path = filedialog.askdirectory(parent=root, initialdir=sys.argv[1],
                                    title={"backup": "Choose where the backup goes", "carry": "Choose the USB stick, SD card or phone folder to copy to",
-                                          "lists": "Choose where the playlist files go"}.get(sys.argv[2], "Choose your music library folder"),
+                                          "lists": "Choose where the playlist files go", "place": "Choose another folder with music"}.get(sys.argv[2], "Choose your music library folder"),
                                    mustexist=sys.argv[2] != "folder")
 sys.stdout.write("@@PICKED@@" + (path or ""))
 root.destroy()
@@ -2713,6 +2814,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if picked:
                 try:
                     APP.set_folder(picked)
+                except organizer._Plain as exc:
+                    self._send_json({"ok": False, "message": str(exc)})
+                    return
                 except OSError as exc:
                     self._send_json({"ok": False, "message": "Couldn't save that choice: %s" % exc})
                     return

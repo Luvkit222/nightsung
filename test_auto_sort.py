@@ -2353,6 +2353,110 @@ def _spot(*titles):
     return [{"id": (t + "0" * 22)[:22], "title": t, "artists": ["Ann"], "seconds": 100} for t in titles]
 
 
+@check("More music folders: their songs are found, played, renamed in place and known as yours; nothing goes from one to another; all of it is remembered")
+def _(root):
+    import organizer
+    import places
+    import cleanup
+    import songbook
+    import twins
+    root = Path(root)
+    main, usb, old = root / "Main", root / "USB" / "My Music", root / "Old" / "My Music"
+    for f in (main / "Ann/Albums/Set/One.mp3", usb / "Set Two/Two.mp3", usb / "_hidden/x.mp3", old / "Three.mp3"):
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(f.stem.encode())
+    real, was = organizer.read_tags, places.rows()
+    organizer.read_tags = lambda p: ("T" + Path(p).stem, ["Ann"], 100, "", "Set", "Ann", 1, 2, "", False, "")
+    try:
+        for bad, why in ((main, "main music folder already"), (main / "Ann", "inside your main"), (root, "Your main music folder is inside"), (root / "none", "can't be found")):
+            try:
+                places.check(bad, main, [])
+                raise AssertionError(str(bad))
+            except places.CantAdd as exc:
+                expect(why in str(exc), True, str(exc))
+        a = {"name": places.name_for(usb, [], {}), "path": str(usb)}
+        b = {"name": places.name_for(old, [a], {}), "path": str(old)}
+        expect((a["name"], b["name"]), ("My Music", "My Music 2"), "names")
+        expect(places.name_for(old, [], {str(usb): "My Music", str(old): "My Music 2"}), "My Music 2", "the name it had before")
+        places.use([a, b])
+        expect((places.at(main, "*My Music/Set Two/Two.mp3").read_bytes(), places.at(main, "Ann/Albums/Set/One.mp3").read_bytes(), places.key(main, usb / "Set Two/Two.mp3")), (b"Two", b"One", "*My Music/Set Two/Two.mp3"), "where songs are")
+        lock = threading.RLock()
+        clean = cleanup.Cleanup(root / "log.json", lock, lambda: None, lambda: str(main), lambda n: {} if n == "library" else False, lambda: "", lambda *a, **k: None)
+        book = songbook.Songbook(root, lock, lambda: None, lambda: str(main), clean, lambda n: {} if n == "library" else False)
+        clean.after = book.follow
+        book.songs = book.read()
+        names = lambda: sorted(s["file"] for s in book.songs)
+        expect(names(), ["*My Music 2/Three.mp3", "*My Music/Set Two/Two.mp3", "Ann/Albums/Set/One.mp3"], "all of them")
+        expect(next(s for s in book.songs if "Two" in s["file"])["title"], "TTwo", "its details")
+        expect((book.path("*My Music/Set Two/Two.mp3"), book.path("*My Music/../../Main/Ann/Albums/Set/One.mp3"), book.path("*Nope/x.mp3")), ((usb / "Set Two/Two.mp3").resolve(), None, None), "only what's inside")
+        done = lambda: [time.sleep(0.02) for _ in range(200) if clean.busy]
+        expect(book.rename("*My Music/Set Two/Two.mp3", "New")[0], True, "renamed")
+        done()
+        expect(((usb / "Set Two/New.mp3").is_file(), "*My Music/Set Two/New.mp3" in names()), (True, True), "in its own folder")
+        clean.undo()
+        done()
+        expect((usb / "Set Two/Two.mp3").is_file(), True, "undone")
+        expect(clean.make([{"file": "*My Music/Set Two/Two.mp3", "to": "Ann/Two.mp3"}])[0], False, "never into the main folder")
+        owned = organizer.Owned.load({"root": str(main), "cache": str(root / "none.json"), "places": places.rows(), "places_cache": str(root / "places_cache.json")})
+        expect(owned.find({"id": "-", "title": "TTwo", "artists": ["Ann"], "seconds": 100}), "*My Music/Set Two/Two.mp3", "you have this already")
+        usb.rename(root / "unplugged")
+        book.songs = book.read()
+        expect(names(), ["*My Music 2/Three.mp3", "Ann/Albums/Set/One.mp3"], "not connected")
+        expect("My Music" in json.loads((root / "places_cache.json").read_text(encoding="utf-8")), True, "but remembered")
+        (root / "unplugged").rename(usb)
+        book.songs = book.read()
+        expect(len(names()), 3, "back again")
+        p, _ = book.save_list("Both", ["Ann/Albums/Set/One.mp3", "*My Music/Set Two/Two.mp3"])
+        text = (main / "_Playlists" / p["file"]).read_text(encoding="utf-8")
+        expect(("../Ann/Albums/Set/One.mp3" in text, str(usb / "Set Two" / "Two.mp3") in text), (True, True), "a playlist other players can open")
+    finally:
+        organizer.read_tags = real
+        places.use(was)
+
+
+@check("More music folders: added, taken off, and made the main one, with likes and playlists along; kept for the next start")
+def _(root):
+    import places
+    root, note, was = Path(root), Path(root) / "settings.json", places.rows()
+    file, md.SETTINGS_FILE = md.SETTINGS_FILE, note
+    kept = {}
+    real = md.load_settings, md.save_settings
+    main, usb = root / "Main", root / "USB"
+    for f in (main / "Ann/One.mp3", usb / "Two.mp3"):
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(b"x" * 9)
+    try:
+        md.save_settings = lambda s: kept.update(json.loads(json.dumps(s)))
+        md.load_settings = lambda: json.loads(json.dumps(kept)) or {"save_folder": str(main)}
+        app = md.App()
+        wait = lambda: [time.sleep(0.02) for _ in range(300) if app.book.busy or not app.book.when]
+        app.book.look()
+        wait()
+        expect(app.add_place(str(usb)), "USB", "added")
+        wait()
+        expect(sorted(s["file"] for s in app.book.songs), ["*USB/Two.mp3", "Ann/One.mp3"], "both")
+        expect([(r["name"], r["there"], r["songs"]) for r in app.place_rows()], [("USB", True, 1)], "what the page shows")
+        app.more.likes = ["*USB/Two.mp3", "Ann/One.mp3"]
+        app.book.save_list("L", ["Ann/One.mp3", "*USB/Two.mp3"])
+        places.use([])
+        expect(([r["name"] for r in kept["places"]], md.App() and [r["name"] for r in places.rows()]), (["USB"], ["USB"]), "the next start")
+        ok, why = app.swap_main("USB")
+        expect((ok, kept["save_folder"], [r["name"] for r in kept["places"]]), (True, str(usb), ["Main"]), "the other way around " + why)
+        wait()
+        expect((sorted(app.more.likes), app.book.lists[0]["files"], sorted(s["file"] for s in app.book.songs)), (["*Main/Ann/One.mp3", "Two.mp3"], ["*Main/Ann/One.mp3", "Two.mp3"], ["*Main/Ann/One.mp3", "Two.mp3"]), "likes, playlist and songs")
+        expect(app.remove_place("Main")[0], True, "off the list")
+        wait()
+        expect(([s["file"] for s in app.book.songs], (main / "Ann/One.mp3").is_file(), app.book.lists[0]["files"]), (["Two.mp3"], True, ["*Main/Ann/One.mp3", "Two.mp3"]), "its files and your playlist stay")
+        expect(app.add_place(str(main)), "Main", "the same name again")
+        wait()
+        app.set_folder(str(main))
+        expect(kept["places"], [], "one of the others chosen as the main folder isn't in the list twice")
+    finally:
+        md.load_settings, md.save_settings = real
+        md.SETTINGS_FILE = file
+        places.use(was)
+
+
 @check("Songs dragged in: new ones are filed, ones you have can be swapped or kept, the rest leaves no trace, and Undo works")
 def _(root):
     import io

@@ -28,3 +28,11 @@ dialog.sheet.dropin.done { width: min(560px, 94vw); height: fit-content; }
 .drop-song.alone { grid-template-columns: 20px 52px minmax(0, 1fr) auto; } .drop-song.alone > .art { width: 52px; height: 52px; } .drop-song.alone .drop-mine { grid-column: 3 / -1; }
 .drop-music { z-index: 5; }
 @media (max-width: 860px) { .drop-cols { grid-template-columns: minmax(0, 1fr); } .drop-who { display: flex; max-height: 52px; } .drop-keys { display: none; } }
+
+/* More music folders (places.js). */
+.places { display: grid; gap: 6px; margin: 18px 0 14px; justify-items: start; } .places > p { margin: 0 0 6px; }
+.places ul { list-style: none; margin: 0 0 8px; padding: 0; width: 100%; } .places ul[hidden] { display: none; }
+.places li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 10px 0; border-top: 1px solid var(--line); } .places li > svg { width: 20px; height: 20px; color: var(--grey); }
+.places li b, .places li span { display: block; overflow-wrap: anywhere; } .places li span { font-size: 14px; } .places .warn-text { color: var(--short); }
+.welcome .places { margin: 0; }
+.places[hidden] { display: none; }

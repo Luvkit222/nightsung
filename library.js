@@ -20,7 +20,7 @@
   // The artist a song is filed under (its folder: Artist > Albums, EPs or Singles > ...), and which of those it's in.
   const TYPE_RE = /^(albums|eps|singles|unreleased|mixes)$/i, TYPE = { albums: "Albums", eps: "EPs", singles: "Singles", unreleased: "Unreleased", mixes: "Mixes" };
   function placeOf(s) {
-    const parts = s.file.split("/");
+    const parts = s.file.split("/"); if (parts[0][0] === "*") parts.shift();      // in another music folder: "*Its name/…"
     for (let i = 1; i < parts.length - 1; i++) if (TYPE_RE.test(parts[i])) return [parts[i - 1], TYPE[parts[i].toLowerCase()]];
     return [s.home || s.artist, ""];
   }
@@ -1008,7 +1008,7 @@
   }
   function setItems(g) {                       // an album or an artist
     const x = extra(), these = [...g.songs].sort(TRACKS), album = !!g.album, free = these.filter(s => !(s.flags & 4)), who = album ? these[0].who : g.name;
-    const parts = these[0].file.split("/"), folder = (album ? parts.slice(0, -1) : parts.slice(0, Math.min(1, parts.length - 1))).join("/"), back = () => setItems(g);
+    const parts = these[0].file.split("/"), folder = (album ? parts.slice(0, -1) : parts.slice(0, Math.min(parts[0][0] === "*" ? 2 : 1, parts.length - 1))).join("/"), back = () => setItems(g);
     return [
       { icon: "play", words: "Play", run: () => start(these, 0) },
       { icon: "shuffle", words: "Shuffle", run: () => { shuffle = true; keep("shuffle", "1"); start(these, Math.floor(Math.random() * these.length)); } },

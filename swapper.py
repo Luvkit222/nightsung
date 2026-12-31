@@ -13,6 +13,7 @@ import threading
 from pathlib import Path
 
 import failed_songs
+import places
 import library_sorter
 import organizer
 import songbook
@@ -141,7 +142,7 @@ class Swapper:
                 new = library_sorter.free_name(new.parent, new.name)
             os.rename(waiting, new)
             made.unlink(missing_ok=True)
-        name = new.relative_to(root).as_posix()
+        name = places.key(root, new)
         moved = {file: name} if name != file else {}
         if moved:
             self.moved(moved)
@@ -205,6 +206,7 @@ def put_away(root, path):
         if why:
             raise CantSwap(why + ", so nothing was changed.")
         return "the Recycle Bin"
+    root = places.home(root, places.key(root, path)).resolve()       # each music folder keeps its own
     aside = root / OLD / path.relative_to(root).parent
     try:
         library_sorter.Library._make_folder(aside)

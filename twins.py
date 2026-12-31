@@ -5,6 +5,7 @@ import hashlib
 import os
 from pathlib import Path
 
+import places
 import library_sorter
 import organizer
 
@@ -58,11 +59,11 @@ def facts(root, song):
     """What the page shows of one copy."""
     out = {k: song[k] for k in ("file", "title", "artist", "album", "seconds", "art", "year", "review", "locked")}
     try:
-        st = os.stat(Path(root) / song["file"])
+        st = os.stat(places.at(root, song["file"]))
         out["size"], out["when"] = st.st_size, int(st.st_ctime)
     except OSError:
         out["size"], out["when"] = 0, 0
-    out["words"] = any(os.path.isfile(os.path.splitext(Path(root) / song["file"])[0] + e) for e in (".lrc", ".txt"))
+    out["words"] = any(os.path.isfile(os.path.splitext(places.at(root, song["file"]))[0] + e) for e in (".lrc", ".txt"))
     out["genre"], out["home"] = song.get("genre") or "", song.get("home") or ""
     out["kbps"] = min(round(out["size"] * 8 / song["seconds"] / 1000), 9999) if song["seconds"] and out["size"] else 0
     out["type"] = song["file"].rpartition(".")[2].upper()
@@ -76,7 +77,7 @@ def _print(root, r):
     key = (str(root), r["file"], r["size"], r["when"])
     if key not in _prints:
         try:
-            with open(Path(root) / r["file"], "rb") as fh:
+            with open(places.at(root, r["file"]), "rb") as fh:
                 _prints[key] = hashlib.file_digest(fh, "sha1").hexdigest()
         except OSError:
             _prints[key] = ""

@@ -11,6 +11,7 @@ import traceback
 from pathlib import Path
 
 import incoming
+import places
 import library_sorter
 import organizer
 import songbook
@@ -292,7 +293,7 @@ class Dropped:
         if os.path.lexists(to):
             to = library_sorter.free_name(to.parent, to.name)
         os.rename(waiting, to)
-        name = to.relative_to(root.resolve()).as_posix()
+        name = places.key(root.resolve(), to)
         moved = {file: name} if name != file else {}
         if moved:
             self.extras.cleanup.moved(moved)

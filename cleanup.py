@@ -19,6 +19,7 @@ import keep
 import library_sorter
 import namer
 import organizer
+import places
 import tagger
 from library_sorter import FOLDERS, TYPES, same_key, simple
 
@@ -561,6 +562,12 @@ class Cleanup:
             if not work:
                 return False, "Your rules say to leave those alone. You can change them under Organize, Assistant."
         root = Path(self.library())
+        for w in work:                             # nothing goes from one music folder to another
+            if w.get("to") and places.split(w["to"])[0] != places.split(w["file"])[0]:
+                w["to"] = ""
+        work = [w for w in work if any(w.get(k) for k in ("to", "tags", "cover", "title"))]
+        if not work:
+            return False, "That's in one of your other music folders. Songs stay where they are in there; only the main folder is sorted."
         return self._begin("%s %s…" % (doing, library_sorter.songs(len(work))), self._change, root, work)
 
     def _change(self, root, work):
@@ -609,15 +616,15 @@ class Cleanup:
         file = w["file"]
         _allowed(root, file)
         if "title" in w:
-            _set_title(root / file, w["was"], w["title"])
+            _set_title(places.at(root, file), w["was"], w["title"])
             done.append({"file": file, "was": w["was"], "now": w["title"]})
         if w.get("tags"):
-            before = tagger.write(root / file, w["tags"])
+            before = tagger.write(places.at(root, file), w["tags"])
             now = {f: str(v).strip() for f, v in w["tags"].items()}
             if any(before[f].strip() != now[f] for f in before):
                 done.append({"file": file, "tags_was": before, "tags_now": now})
         if w.get("cover"):
-            before = tagger.set_cover(root / file, w["cover"])
+            before = tagger.set_cover(places.at(root, file), w["cover"])
             done.append({"file": file, "cover_was": self._keep_picture(before) if before else ""})
         if w.get("to") and w["to"] != file:
             _allowed(root, w["to"])
@@ -625,7 +632,7 @@ class Cleanup:
             done.append({"from": file, "to": w["to"]})
             for ext in (".lrc", ".txt"):           # its words go with it
                 old, new = os.path.splitext(file)[0] + ext, os.path.splitext(w["to"])[0] + ext
-                if (root / old).is_file():
+                if (places.at(root, old)).is_file():
                     try:
                         _rename(root, old, new)
                         done.append({"from": old, "to": new, "side": True})
@@ -742,35 +749,35 @@ class Cleanup:
                 if "file" in c:
                     files.add(c["file"])
                 if "tags_was" in c:
-                    now = tagger.read(root / c["file"])
+                    now = tagger.read(places.at(root, c["file"]))
                     if any(now[f] != c["tags_now"][f].strip() for f in c["tags_now"]):
                         raise ValueError("It was changed again since")
-                    tagger.write(root / c["file"], c["tags_was"])
+                    tagger.write(places.at(root, c["file"]), c["tags_was"])
                     back.append(None)
                 elif "cover_was" in c:
                     picture = self.store.with_name("kept_covers") / c["cover_was"] if c["cover_was"] else None
-                    tagger.set_cover(root / c["file"], picture.read_bytes() if picture else None)
+                    tagger.set_cover(places.at(root, c["file"]), picture.read_bytes() if picture else None)
                     back.append(None)
                 elif "from" in c:
                     _rename(root, c["to"], c["from"])
                     back.append((c["to"], c["from"]))
                 else:
-                    _set_title(root / c["file"], c["now"], c["was"])
+                    _set_title(places.at(root, c["file"]), c["now"], c["was"])
                     back.append(None)
                 fine.append(c)
             except (OSError, ValueError) as exc:
                 left.append(c)
                 why = held if isinstance(exc, PermissionError) else changed
                 why.append(c)
-                if "from" in c and (root / c["to"]).exists():
+                if "from" in c and (places.at(root, c["to"])).exists():
                     waits[c["from"]] = why
                 elif "from" in c:
                     gone.add(c["from"])
         # what's still there can be tried again; songs that have since gone can't, unless it's the whole drive that went.
         # The other steps of a song go by its old name: they wait with it, or go with it.
-        names = {c["from"] for c in left if "from" in c and (root / c["to"]).exists()}
+        names = {c["from"] for c in left if "from" in c and (places.at(root, c["to"])).exists()}
         gone = {c["from"] for c in left if "from" in c} - names
-        last["changes"] = [c for c in reversed(left) if c.get("file") in names or c.get("file") not in gone and (root / c.get("to", c.get("file"))).exists()]
+        last["changes"] = [c for c in reversed(left) if c.get("file") in names or c.get("file") not in gone and (places.at(root, c.get("to", c.get("file")))).exists()]
         unplugged = not root.is_dir()
         if unplugged:
             last["changes"] = left[::-1]
@@ -847,7 +854,7 @@ def _allowed(root, file):
     parts = file.split("/")
     if "unreleased" in (p.strip().casefold() for p in parts[:-1]):
         raise ValueError("It's in an Unreleased folder, which is never touched")
-    if not library_sorter.inside(file) or Path(root).resolve() not in (Path(root) / file).resolve().parents:
+    if not library_sorter.inside(file) or places.home(root, file).resolve() not in places.at(root, file).resolve().parents:
         raise ValueError("That's outside your library")
 
 
@@ -877,7 +884,7 @@ def _bring_along(root, done):
             continue
         if library_sorter.is_video_home(old.split("/")[0]) or library_sorter.same_key(old.rpartition("/")[2]) == library_sorter.same_key(library_sorter.VIDEOS):
             continue                       # what's left there is somebody else's
-        here = [e for e in library_sorter._entries(root / old)]
+        here = [e for e in library_sorter._entries(places.at(root, old))]
         if any(e.is_dir() or library_sorter.is_audio(Path(e.name)) for e in here):
             continue
         for e in here:
@@ -906,8 +913,10 @@ def _tidy_folders(root, folders):
 
 def _rename(root, old, new):
     """Rename or move one song inside the library. Never replaces anything."""
-    root = Path(root).resolve()
-    src, dst = root / old, root / new
+    if places.split(old)[0] != places.split(new)[0]:
+        raise ValueError("Songs don't go from one music folder to another")
+    root, old, new = places.home(root, old).resolve(), places.bare(old), places.bare(new)
+    src, dst = places.at(root, old), root / new
     if not library_sorter.inside(old) or not library_sorter.inside(new) or root not in dst.resolve().parents:
         raise ValueError("That would put it outside your library")
     if len(str(dst)) > library_sorter.MAX_PATH:

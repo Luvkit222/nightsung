@@ -11,7 +11,7 @@
   if (!served) body.classList.remove("notlatest");
   const draws = [], here = (page, part) => body.dataset.page === page && (!part || body.dataset.part === part);
   const line = (cls, text) => el("p", "grey " + (cls || ""), text || "");
-  const dots = (...x) => x.filter(Boolean).join(" · "), where = f => f.split("/").join(" › ");
+  const dots = (...x) => x.filter(Boolean).join(" · "), where = f => f.replace(/^\*/, "").split("/").join(" › ");
   const said = r => { if (r && r.message) toast(r.message); return r; };
   const call = (what, data, b, words) => (b ? wait(b, words || "One moment…", () => go(what, data || {})) : go(what, data || {}).catch(() => { lost(); return { ok: false }; })).then(said);
   const moment = t => new Date(t * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });

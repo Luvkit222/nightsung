@@ -17,6 +17,7 @@ from pathlib import Path
 import copies
 import library_sorter
 import organizer
+import places
 import smart
 import tagger
 
@@ -185,7 +186,7 @@ class Newest:
         root, found = Path(self.book.library()), []
         for f in songs:
             try:
-                st = os.stat(root / f)
+                st = os.stat(places.at(root, f))
             except OSError:
                 continue
             came = max(st.st_ctime, st.st_mtime) if os.name == "nt" else st.st_mtime
@@ -482,7 +483,7 @@ class Newest:
         root, size = Path(self.book.library()), 0
         for f in files:
             try:
-                size += os.path.getsize(root / f)
+                size += os.path.getsize(places.at(root, f))
             except OSError:
                 pass
         free = None
@@ -515,7 +516,7 @@ class Newest:
             for i, f in enumerate(files):
                 if self.carry_stop or self.closing:
                     break
-                src, dst = root / f, to / f
+                src, dst = places.at(root, f), to / f.lstrip(places.STAR)
                 with self.lock:
                     self.carry["done"] = i
                 if i % 20 == 0:
@@ -539,7 +540,7 @@ class Newest:
                 for name, fs in chosen:                    # playlists the car stereo or phone can open
                     home = to / "Playlists"
                     home.mkdir(exist_ok=True)
-                    text = "#EXTM3U\n" + "".join("../%s\n" % f for f in fs if (to / f).exists())
+                    text = "#EXTM3U\n" + "".join("../%s\n" % f for f in (f.lstrip(places.STAR) for f in fs) if (to / f).exists())
                     place = home / (library_sorter.safe_name(name) + ".m3u")
                     if place.exists():
                         if place.read_text(encoding="utf-8", errors="replace") == text:
@@ -613,7 +614,7 @@ class Newest:
                 lines = ["#EXTM3U", "#PLAYLIST:" + name]
                 for f in files:
                     s = songs[f]
-                    lines += ["#EXTINF:%d,%s - %s" % (s["seconds"] or -1, s["artist"], s["title"]), str(root / f)]
+                    lines += ["#EXTINF:%d,%s - %s" % (s["seconds"] or -1, s["artist"], s["title"]), str(places.at(root, f))]
                 place = library_sorter.free_name(to, library_sorter.safe_name(name) + ".m3u8")
                 place.write_text("\n".join(lines) + "\n", encoding="utf-8")
                 made.append(place.name)
@@ -640,7 +641,7 @@ class Newest:
             for i, f in enumerate(files):
                 if self.closing:
                     return
-                path = root / f
+                path = places.at(root, f)
                 synced, plain = tagger.words_beside(path)
                 text = plain or synced
                 if not text:
@@ -735,7 +736,7 @@ class Newest:
                     self.quality_state["done"] = i
                 if i % 10 == 0:
                     self.changed()
-                path = root / s["file"]
+                path = places.at(root, s["file"])
                 try:
                     st = os.stat(path)
                 except OSError:

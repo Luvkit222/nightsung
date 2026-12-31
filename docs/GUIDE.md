@@ -16,8 +16,8 @@ The app remembers your songs and their covers, so when you start it again they s
 
 There are two downloads on the [Releases page](https://github.com/Luvkit222/nightsung/releases). Both hold the same app.
 
-- **The setup** (`Nightsung-Setup-1.3.0.exe`): double-click it, pick the folder you want, tick **Put a shortcut on the desktop** if you want one, and click **Install**. To remove the app, use **Settings > Apps** in Windows. Your music, settings and playlists stay.
-- **The zip** (`Nightsung-1.3.0.zip`): nothing is installed. Unpack all of it into a folder of your own and double-click **Nightsung** in there. To remove it, delete the folder.
+- **The setup** (`Nightsung-Setup-1.4.0.exe`): double-click it, pick the folder you want, tick **Put a shortcut on the desktop** if you want one, and click **Install**. To remove the app, use **Settings > Apps** in Windows. Your music, settings and playlists stay.
+- **The zip** (`Nightsung-1.4.0.zip`): nothing is installed. Unpack all of it into a folder of your own and double-click **Nightsung** in there. To remove it, delete the folder.
 
 It needs Python 3.11 or newer; if that's missing, the setup tells you how to get it from the Microsoft Store.
 
@@ -106,6 +106,15 @@ Some file types, such as WMA, can't be played here. The app says so.
 Show the song big and choose **Visualizer** (key 4). Pick a scene at the bottom: Event Horizon, Turntable, Your covers, Sound city, Stardust or Rings of light. **Take turns** changes it every 45 seconds. It listens to the music as it plays, so it stands still while the music plays on another device.
 
 The cover on the big player has depth: it drifts slowly and follows your mouse. **Settings > Playback & lyrics > Moving covers** switches that off.
+
+## Music in more than one place
+
+In **Settings > Library & files**, under **Music library**, click **Add another folder**, as often as you like: a USB drive, another disk, an old collection. Nightsung remembers them. Their songs show up in your library with everything else: albums, search, playlists, likes, and "you have this already".
+
+- New music goes to your **main folder**, the one at the top. Only that one is sorted and tidied. In the others, nothing is moved around.
+- A drive that isn't plugged in says **Not connected**. Its songs come back when you plug it in again.
+- The dots next to a folder can make it the main one, or take it off the list. That never deletes a file. Add it again later, and your playlists and likes fit again.
+- **Backup** copies all of them.
 
 ## Drag songs in
 

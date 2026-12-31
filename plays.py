@@ -12,6 +12,7 @@ import threading
 import time
 from pathlib import Path
 
+import places
 import organizer
 
 MOST = 50_000                 # plays that are kept
@@ -196,7 +197,7 @@ class SelfLists:
             root, then, out = Path(self.book.library()), time.time() - 30 * 86400, []
             for s in songs:
                 try:
-                    at = os.stat(root / s["file"])
+                    at = os.stat(places.at(root, s["file"]))
                     at = getattr(at, "st_birthtime", at.st_ctime)
                 except OSError:
                     continue

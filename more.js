@@ -11,7 +11,7 @@
   const newer = () => !!(more() && more().v >= 3);
   const go = (what, data) => post("/api/more/" + what, data);
   const songsWord = n => plural(n, "song");
-  const leaf = f => f.split("/").pop(), path = f => f.split("/").slice(0, -1).join(" › ");
+  const leaf = f => f.split("/").pop(), path = f => f.replace(/^\*/, "").split("/").slice(0, -1).join(" › ");
   const main = document.querySelector("main"), right = document.querySelector("main > .right");
   MD.more = true;
   if (!served) body.classList.remove("nomore");

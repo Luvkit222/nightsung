@@ -17,6 +17,7 @@ from pathlib import Path
 
 import numpy as np
 
+import places
 import copies
 
 MARK, RATE, SIZE, HOP = "@@SOUND@@", 11025, 1024, 512
@@ -69,6 +70,7 @@ def describe(path, ffmpeg):
 
 def main(job):
     store, root = Path(job["store"]), Path(job["root"])
+    places.use(job.get("places"))
     try:
         kept = json.loads(store.read_text(encoding="utf-8"))
         songs = kept["songs"] if kept.get("root") == job["root"] else {}
@@ -84,9 +86,9 @@ def main(job):
 
     def one(file):
         try:
-            when = int((root / file).stat().st_mtime)
+            when = int(places.at(root, file).stat().st_mtime)
             if (songs.get(file) or [None])[0] != when:
-                told = describe(str(root / file), ffmpeg)
+                told = describe(str(places.at(root, file)), ffmpeg)
                 if told:
                     with lock:
                         songs[file] = [when, told]

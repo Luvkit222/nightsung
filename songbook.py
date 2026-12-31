@@ -15,6 +15,7 @@ from pathlib import Path
 
 import library_sorter
 import organizer
+import places
 import tagger
 
 REVIEW = "review"
@@ -41,7 +42,7 @@ class Songbook:
         self.folder, self.lock, self.changed, self.library = Path(folder), lock, changed, library
         self.cleanup, self.option = cleanup, option
         self.status, self.step, self.error, self.run, self.when = "idle", "", "", 0, 0.0
-        self.songs, self.root, self.stopping = [], "", False
+        self.songs, self.root, self.stopping, self.once_more = [], "", False, False
         self.videos, self.getting, self.video_told = {}, {}, None    # the music videos there are, and the ones on their way
         self.video_file = self.folder / "video_picks.json"              # which music video you'd rather watch
         self.video_picks = organizer.Organizer._load(self.video_file).get("picks") or {}
@@ -66,6 +67,7 @@ class Songbook:
         if not self.songs:
             self._restore()
         with self.lock:
+            self.once_more = again and self.busy         # asked again halfway: maybe there's another folder now
             if self.busy or (not again and self.when and time.time() - self.when < 30 and self.root == str(self.library())):
                 return
             self.status, self.step, self.error = "running", "Looking through your music…", ""
@@ -104,7 +106,7 @@ class Songbook:
         with self.lock:
             if self.songs:
                 return
-            self.songs, self.root, self.videos = songs, root, videos
+            self.songs, self.root, self.videos = [s for s in songs if places.known(s["file"])], root, videos
             self.run += 1
 
     def _save(self):
@@ -138,7 +140,10 @@ class Songbook:
         finally:
             with self.lock:
                 self.status, self.error, self.step = "error" if error else "done", error, ""
+                again, self.once_more = self.once_more, False
             self.changed()
+            if again and not self.stopping:
+                self.look(again=True)
 
     def read(self):
         """Every song, looking again. None when the app is closing."""
@@ -149,7 +154,8 @@ class Songbook:
         known = self.cleanup._cache(root)
         self._find_videos(root)
         if not self.songs or self.root != str(root):     # show what's known already, then read the rest
-            quick = [self.about(s) for s in organizer.scan(root, known, self._tell, lambda: self.stopping, True, True)[0]]
+            quick = [self.about(s) for s in organizer.scan(root, known, self._tell, lambda: self.stopping, True, True)[0]
+                     + organizer.elsewhere(self.folder / "places_cache.json", quick=True, full=True)[0]]
             with self.lock:
                 self.songs, self.root = quick, str(root)
                 self.run += 1
@@ -163,6 +169,15 @@ class Songbook:
             s["added"] = self._added(root, s["file"])
         if self.option("show_review"):
             songs += self._review(root)
+        here = len(songs)
+        more, kept = organizer.elsewhere(self.folder / "places_cache.json", lambda n: self._tell_reading(here + n), lambda: self.stopping, full=True)
+        if self.stopping:
+            return None
+        for s in more:
+            name, file = places.split(s["file"])
+            s["when"] = ((kept[name].get("songs") or {}).get(file) or [[0, 0]])[0][1]
+            s["added"] = self._added(root, s["file"])
+        songs += more
         return [self.about(s) for s in songs]
 
     def add(self, files):
@@ -202,7 +217,7 @@ class Songbook:
     def about(s):
         """What the page shows of one song."""
         title, artists, seconds, spotify, album, owner, track, total, genre, art, year = s["tags"]
-        parts = s["file"].split("/")
+        parts = places.bare(s["file"]).split("/")
         stem = parts[-1].rpartition(".")[0]
         named = library_sorter.NUMBERED_RE.sub(r"\2", stem)
         review = parts[0].strip().casefold() == REVIEW
@@ -220,16 +235,16 @@ class Songbook:
     def _added(root, file):
         """When the song came into the library: the day its file was made here (moving it keeps that)."""
         try:
-            st = os.stat(root / file)
+            st = os.stat(places.at(root, file))
         except OSError:
             return 0
         made = getattr(st, "st_birthtime", None) or (st.st_ctime if os.name == "nt" else st.st_mtime)
         return int(made)
 
     # ---- music videos --------------------------------------------------------------
-    def _find_videos(self, root):
+    def _find_videos(self, main):
         found = {}
-        for base, dirs, files in os.walk(root):
+        for top, root, base, dirs, files in ((n, r, *w) for n, r in [("", main), *places.every().items()] for w in os.walk(r)):
             if self.stopping:
                 return
             if Path(base) == root:
@@ -237,8 +252,8 @@ class Songbook:
             for name in files:
                 stem, ext = os.path.splitext(name)
                 if ext.lower() in VIDEO and not name.startswith("._"):
-                    file = (Path(base) / name).relative_to(root).as_posix()
-                    people = {library_sorter.simple(p) for p in file.split("/")[:-1]}
+                    file = places.named(top, (Path(base) / name).relative_to(root).as_posix())
+                    people = {library_sorter.simple(p) for p in places.bare(file).split("/")[:-1]}
                     before, dash, after = library_sorter.NUMBERED_RE.sub(r"\2", stem).partition(" - ")
                     other = OTHER_VIDEO.sub("", stem)       # "Song (Fan-made 2)" is a video of "Song" too
                     if other != stem:
@@ -267,7 +282,7 @@ class Songbook:
         """Every music video you have of a song."""
         files = []
         people = {library_sorter.simple(p) for p in (s["home"], s["artist"], library_sorter.safe_name(s["home"] or s["artist"] or "-"),
-                                                     s["file"].split("/")[0] if "/" in s["file"] else "") if p}
+                                                     places.bare(s["file"]).split("/")[0] if "/" in places.bare(s["file"]) else "") if p}
         stem = library_sorter.NUMBERED_RE.sub(r"\2", s["file"].rpartition("/")[2].rpartition(".")[0])
         for title in (s["title"], library_sorter.safe_name(s["title"]), stem):
             for file, theirs in self.videos.get(organizer.title_key(title)) or ():
@@ -298,11 +313,11 @@ class Songbook:
 
     def path(self, file, video=False):
         """Where a song (or music video) is, if it really is one inside the library; or None."""
-        root = Path(self.library())
+        root = places.home(self.library(), file)
         if not library_sorter.inside(file):
             return None
         try:
-            path = (root / file).resolve()
+            path = (root / places.bare(file)).resolve()
             if root.resolve() in path.parents and path.is_file() and (
                     library_sorter.is_audio(path) or video and path.suffix.lower() in VIDEO):
                 return path
@@ -419,8 +434,7 @@ class Songbook:
         """Show a song in File Explorer."""
         path = self.path(file)
         if not path and library_sorter.inside(file):
-            folder = Path(self.library()) / file
-            root = Path(self.library()).resolve()
+            folder, root = places.at(self.library(), file), places.home(self.library(), file).resolve()
             if folder.is_dir() and (root in folder.resolve().parents or folder.resolve() == root):
                 os.startfile(str(folder))
                 return True, ""
@@ -526,7 +540,7 @@ class Songbook:
             place = home / p["file"] if p.get("file") else None
             if place is None or (place.exists() and place.read_text(encoding="utf-8", errors="replace") != p.get("text")):
                 place = library_sorter.free_name(home, p["name"] + ".m3u8")     # not ours, or changed elsewhere
-            text = "#EXTM3U\n#PLAYLIST:%s\n" % p["name"] + "".join("../%s\n" % f for f in p["files"])
+            text = "#EXTM3U\n#PLAYLIST:%s\n" % p["name"] + "".join("../%s\n" % f if not places.split(f)[0] else "%s\n" % places.at(self.library(), f) for f in p["files"])
             place.write_text(text, encoding="utf-8")
             p["file"], p["text"] = place.name, place.read_text(encoding="utf-8")
             return ""

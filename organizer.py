@@ -18,6 +18,7 @@ from pathlib import Path
 
 import keep
 import library_sorter
+import places
 import live_sort
 import tagger
 from library_sorter import simple
@@ -199,6 +200,34 @@ def scan(root, cache, tell=lambda n: None, stopped=lambda: False, quick=False, f
     return songs, fresh, unread
 
 
+def elsewhere(store, tell=lambda n: None, stopped=lambda: False, quick=False, full=False):
+    """The songs of the other music folders (places.py), and what's remembered of each: [songs], {name: {file: [stamp, tags]}}.
+    A folder that isn't there now, on a drive that's not plugged in, keeps what's remembered."""
+    out, kept = [], {}
+    if store:
+        try:
+            kept = json.loads(Path(store).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            kept = {}
+    fresh = {}
+    for name, folder in places.every().items():
+        old = kept.get(name) if isinstance(kept.get(name), dict) and kept[name].get("path") == str(folder) else {}
+        if not folder.is_dir():
+            if old:
+                fresh[name] = old
+            continue
+        songs, cache, _ = scan(folder, old.get("songs") or {}, lambda n: tell(len(out) + n), stopped, quick, full)
+        if stopped():
+            return out, kept
+        for s in songs:
+            s["file"] = places.named(name, s["file"])
+        out += songs
+        fresh[name] = {"path": str(folder), "songs": cache}
+    if store and full and not quick and fresh != kept:
+        Organizer._write(Path(store), fresh)
+    return out, fresh
+
+
 def local_song(key, title="", artists=(), seconds=0, spotify=""):
     """One file, from what its tags say and where it is."""
     parts = key.split("/")
@@ -327,8 +356,11 @@ class Owned:
             except (OSError, ValueError, KeyError):
                 kept = {}
             files = scan(root, (kept.get("songs") if kept.get("root") == str(root) else None) or {}, quick=True)[0]
+            if "places" in given:                                # the helper that downloads is another program
+                places.use(given["places"])
+            files += elsewhere(given.get("places_cache"), quick=True)[0]
         return cls(files, rule, bool(given.get("versions")), given.get("length", True), given.get("same"),
-                   given.get("different") or (), given.get("have") or (), lambda key: read_tags(root / key))
+                   given.get("different") or (), given.get("have") or (), lambda key: read_tags(places.at(root, key)))
 
     def _add(self, f):
         self.by_file[f["file"]] = f
@@ -661,6 +693,7 @@ class Organizer:
             if self.stopping:
                 return
             self._write(self.cache_file, {"root": str(root), "songs": known})
+            files += elsewhere(self.store.with_name("places_cache.json"), stopped=lambda: self.stopping)[0]
             self._say("Comparing…")
             result = self._compare(songs, files)
             with self.lock:
