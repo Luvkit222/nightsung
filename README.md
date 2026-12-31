@@ -51,13 +51,13 @@ The songs, artists and covers in these pictures are made up.
 
 You need Windows 10 or 11 (64-bit) and **Python 3.11 or newer**, free from the Microsoft Store: search there for Python 3.13 and click Get.
 
-1. Download **Nightsung-Setup-1.2.0.exe** from the [Releases page](https://github.com/Luvkit222/nightsung/releases/latest) and double-click it.
+1. Download **Nightsung-Setup-1.2.1.exe** from the [Releases page](https://github.com/Luvkit222/nightsung/releases/latest) and double-click it.
 2. Open Nightsung from its desktop icon or the Start menu.
 3. To download music, click **Needs setup** at the bottom left, then **Set up**. You do that once: it gets the free helper programs.
 
-**Rather not install anything?** Take **Nightsung-1.2.0.zip** instead, unpack all of it, and double-click **Nightsung** in the folder.
+**Rather not install anything?** Take **Nightsung-1.2.1.zip** instead, unpack all of it, and double-click **Nightsung** in the folder.
 
-**Windows may warn you** that it doesn't know this program, because it isn't signed. That costs money every year. To make sure you have the real file, compare its SHA-256 with the one on the Releases page (`Get-FileHash Nightsung-Setup-1.2.0.exe` in PowerShell shows it). Then choose **More info** and **Run anyway**.
+**Windows may warn you** that it doesn't know this program, because it isn't signed. That costs money every year. To make sure you have the real file, compare its SHA-256 with the one on the Releases page (`Get-FileHash Nightsung-Setup-1.2.1.exe` in PowerShell shows it). Then choose **More info** and **Run anyway**.
 
 To remove it, go to **Settings > Apps** in Windows, or delete the zip's folder. Your music stays.
 

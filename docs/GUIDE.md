@@ -7,6 +7,7 @@ Everything the app does, page by page. New here? Start with the [front page](../
 It looks like a music app: dark, with a menu down the left side (Home, Search, Library, Tools, your playlists), big album covers, and the player in a bar along the bottom. The bottom of the menu has the sun/moon button (light or dark, remembered), **Settings** and the heart (who made it, and where to follow). In a narrow window the menu shrinks to a strip of icons.
 
 - The three lines at the top of the menu make it a thin strip of icons, and open it again. It stays the way you left it.
+- On Windows 11, the bar at the top of the window has the same colour as the menu, and changes along with it.
 - Click **Library**, **Tools** or **Playlists** in the menu to fold that group away; click again to open it.
 
 The app remembers your songs and their covers, so when you start it again they show at once instead of loading all over. It still looks for new or changed songs in the background.
@@ -15,8 +16,8 @@ The app remembers your songs and their covers, so when you start it again they s
 
 There are two downloads on the [Releases page](https://github.com/Luvkit222/nightsung/releases). Both hold the same app.
 
-- **The setup** (`Nightsung-Setup-1.2.0.exe`): double-click it, pick the folder you want, tick **Put a shortcut on the desktop** if you want one, and click **Install**. To remove the app, use **Settings > Apps** in Windows. Your music, settings and playlists stay.
-- **The zip** (`Nightsung-1.2.0.zip`): nothing is installed. Unpack all of it into a folder of your own and double-click **Nightsung** in there. To remove it, delete the folder.
+- **The setup** (`Nightsung-Setup-1.2.1.exe`): double-click it, pick the folder you want, tick **Put a shortcut on the desktop** if you want one, and click **Install**. To remove the app, use **Settings > Apps** in Windows. Your music, settings and playlists stay.
+- **The zip** (`Nightsung-1.2.1.zip`): nothing is installed. Unpack all of it into a folder of your own and double-click **Nightsung** in there. To remove it, delete the folder.
 
 It needs Python 3.11 or newer; if that's missing, the setup tells you how to get it from the Microsoft Store.
 
