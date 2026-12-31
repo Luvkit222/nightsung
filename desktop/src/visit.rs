@@ -27,7 +27,7 @@ static BUSY: AtomicBool = AtomicBool::new(false);
 static LOADED: AtomicBool = AtomicBool::new(false);
 
 /// YouTube, and Google's pages for signing in to it.
-fn belongs(url: &Url) -> bool {
+pub fn belongs(url: &Url) -> bool {
     if url.as_str() == "about:blank" {
         return true;
     }
@@ -99,7 +99,7 @@ fn window(app: &AppHandle, visible: bool, start: &str) -> tauri::Result<WebviewW
 
 /// In the middle of the app's window, also when that's on another screen.
 fn in_front_of_app(app: &AppHandle, made: &WebviewWindow) {
-    let Some(main) = app.get_webview_window("main") else { return };
+    let Some(main) = app.get_window("main") else { return };
     if main.is_minimized().unwrap_or(false) {
         return;
     }

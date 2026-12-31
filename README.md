@@ -22,7 +22,7 @@
 
 <p align="center"><img src="docs/images/download.webp" alt="The Download page: the covers of five releases joined into one picture, half of it still grey"></p>
 
-**Sorts them for you.** Each song goes to its artist, under Albums, EPs or Singles. You can watch that happen as a tornado, a black hole, two portals or plain lists, for Spotify and SoundCloud.
+**Sorts them for you.** Each song goes to its artist, under Albums, EPs or Singles. You can watch that happen as a tornado, a black hole, two portals, a crate of vinyl or plain lists, for Spotify and SoundCloud.
 
 <p align="center"><img src="docs/images/live.webp" alt="Live sort: album covers circle a black hole and fall into their folders"></p>
 
@@ -31,6 +31,10 @@
 **Moves with the music.** Six 3D visualizers beat along: a black hole, a record, a tunnel of your covers, a city of sound, stardust and rings of light. Covers get depth, too.
 
 **Lets you play with the sound.** A ten-band equalizer, gapless playback, songs that mix well by key and tempo, loops and clips, and splitting a song into its voice, drums and bass. A line you love becomes a picture or a short film.
+
+**Your Wrapped, any day of the year.** Your top songs, artists and days as a show with your own music. Add your Spotify history, and it goes back years.
+
+**Has YouTube on the side.** Watch a music video next to your library, or small in the corner. Your music waits for it, and one click gets you the song.
 
 **Knows all your music folders.** Add as many as you like, on any drive. They're one library, and Nightsung remembers them.
 
@@ -55,13 +59,13 @@ The songs, artists and covers in these pictures are made up.
 
 You need Windows 10 or 11 (64-bit) and **Python 3.11 or newer**, free from the Microsoft Store: search there for Python 3.13 and click Get.
 
-1. Download **Nightsung-Setup-1.5.0.exe** from the [Releases page](https://github.com/Luvkit222/nightsung/releases/latest) and double-click it.
+1. Download **Nightsung-Setup-1.6.0.exe** from the [Releases page](https://github.com/Luvkit222/nightsung/releases/latest) and double-click it.
 2. Open Nightsung from its desktop icon or the Start menu.
 3. The first time, five short screens set everything up: where your music is, the free helper programs that read albums and covers and download music, and how it looks. Skipped the helpers? Click **Needs setup** at the bottom left, then **Set up**.
 
-**Rather not install anything?** Take **Nightsung-1.5.0.zip** instead, unpack all of it, and double-click **Nightsung** in the folder.
+**Rather not install anything?** Take **Nightsung-1.6.0.zip** instead, unpack all of it, and double-click **Nightsung** in the folder.
 
-**Windows may warn you** that it doesn't know this program, because it isn't signed. That costs money every year. To make sure you have the real file, compare its SHA-256 with the one on the Releases page (`Get-FileHash Nightsung-Setup-1.5.0.exe` in PowerShell shows it). Then choose **More info** and **Run anyway**.
+**Windows may warn you** that it doesn't know this program, because it isn't signed. That costs money every year. To make sure you have the real file, compare its SHA-256 with the one on the Releases page (`Get-FileHash Nightsung-Setup-1.6.0.exe` in PowerShell shows it). Then choose **More info** and **Run anyway**.
 
 To remove it, go to **Settings > Apps** in Windows, or delete the zip's folder. Your music stays.
 

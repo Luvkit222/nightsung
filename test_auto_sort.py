@@ -1914,7 +1914,7 @@ def _(root):
 
 # What the page doesn't offer on a phone, and what a phone may not do.
 AT_THE_PC = set("""show setup check open_folder pick_folder quit match_file song_show more_ai_key more_backup_choose more_carry_choose more_phone_code
-more_phone_here more_phone_off more_phone_on more_phone_qr more_scdl_install more_launch_covers more_shortcut more_song_folder more_sync_setup more_update_check more_update_now""".split())
+more_phone_here more_phone_off more_phone_on more_phone_qr more_scdl_install more_launch_covers more_shortcut more_song_folder more_wrapped more_wrapped_choices more_wrapped_bring more_wrapped_forget more_sync_setup more_update_check more_update_now""".split())
 OPTIONS_AT_THE_PC = {"phone", "welcome", "start_button", "ai_address", "auto_tempo", "auto_update", "launch", "discord", "discord_id"}
 
 
@@ -2427,6 +2427,82 @@ def _(root):
     expect((asked, sorted(r.artists)), (["Bo"], ["Bo"]), "who was asked about")
     expect(([x["name"] for x in r.of("Bo")["rows"]], r.of("Bo")["known"], r.of("Ann")["rows"], r.of("Ann")["at"]), (["Fresh"], True, [], 0), "their page")
     expect((r.snapshot()["only"], r.news["n"]), ("", 0), "and it's over")
+
+
+@check("While songs come in, the folder the next one is saved in stays; afterwards no empty folder is left")
+def _(root):
+    seen = []
+    def script(song, app):
+        song(THREE)
+        song(says(e="get", n=3))
+        for n, (c, title) in enumerate((("a", "One"), ("b", "Two")), 1):
+            song("Ann - %s: Done" % title, "Ann", n=n, title=title)
+            song(says(e="file", id=track(c), path="Ann/12/Album/%02d - %s.mp3" % (n, title)))
+            end = time.time() + 5
+            while (app.cwd / "Ann/12/Album" / ("%02d - %s.mp3" % (n, title))).exists() and time.time() < end:
+                time.sleep(.01)
+            time.sleep(.05)
+            seen.append((app.cwd / "Ann/12/Album").is_dir())
+    app, item, music = run_app(root, script)
+    expect(seen, [True, True], "the folder after each song was filed")
+    expect([p for p in (music / "_Incoming").rglob("*") if p.is_dir()] if (music / "_Incoming").exists() else [], [], "empty folders at the end")
+
+
+@check("Wrapped: both kinds of Spotify file are read, nothing counts twice, and only songs, times and seconds are kept")
+def _(root):
+    import zipfile
+    import wrapped
+    root, lock = Path(root), threading.RLock()
+    full = lambda ts, title, artist, ms=200000, **more: dict({"ts": ts, "ms_played": ms, "master_metadata_track_name": title, "master_metadata_album_artist_name": artist, "master_metadata_album_album_name": "Set",
+                                                         "spotify_track_uri": "spotify:track:" + "a" * 22, "ip_addr": "10.9.8.7", "platform": "a phone", "conn_country": "XX"}, **more)
+    with zipfile.ZipFile(root / "long.zip", "w") as z:
+        z.writestr("Spotify Extended Streaming History/Streaming_History_Audio_2025-2026_0.json", json.dumps([full("2025-06-01T10:00:00Z", "One", "Ann"), full("2026-06-01T10:00:00Z", "Two", "Bo"), full("2026-06-01T10:01:00Z", "Two", "Bo", 9000), full("2026-06-02T10:00:00Z", None, None)]))
+        z.writestr("Spotify Extended Streaming History/ReadMe.pdf", "x")
+    (root / "StreamingHistory_music_0.json").write_text(json.dumps([{"endTime": "2026-06-01 10:00", "artistName": "Bo", "trackName": "Two", "msPlayed": 200000}, {"endTime": "2026-06-03 11:00", "artistName": "Cy", "trackName": "Three", "msPlayed": 61000}, "junk", {"endTime": "?"}]), encoding="utf-8")
+    h = wrapped.History(root, lock)
+    expect((h.add(wrapped.read_file(root / "long.zip")), h.add(wrapped.read_file(root / "StreamingHistory_music_0.json")), h.add(wrapped.read_file(root / "long.zip"))), (2, 1, 0), "new ones each time")
+    kept = (root / "spotify_history.json").read_text(encoding="utf-8")
+    expect([w for w in ("10.9.8.7", "a phone", "XX") if w in kept], [], "where you were isn't kept")
+    again = wrapped.History(root, lock)
+    expect(again.about()["plays"], 3, "after a restart")
+    expect([s[0] for s in again.songs], ["One", "Two", "Three"], "the songs")
+    for name, text in (("bad.zip", "no zip"), ("Playlist1.json", '{"playlists": []}')):
+        (root / name).write_text(text, encoding="utf-8")
+        try:
+            wrapped.read_file(root / name)
+            raise AssertionError(name)
+        except md.organizer._Plain:
+            pass
+
+
+@check("Wrapped: the numbers of a week, a month, a year and all along, with plays from here and from Spotify together")
+def _(root):
+    import datetime
+    import wrapped
+    at = lambda *a: int(datetime.datetime(*a).timestamp())
+    library = [{"file": "Ann/One.mp3", "title": "One", "artist": "Ann, Bo", "home": "Ann", "album": "Set", "genre": "pop; Rock", "spotify": "x1"}]
+    own = types.SimpleNamespace(rows=[[at(2026, 12, 30, 23), "Ann/One.mp3", "One", "Ann, Bo", 180], [at(2026, 12, 31, 23), "Ann/One.mp3", "One", "Ann, Bo", 180]])
+    w = wrapped.Wrapped(root, threading.RLock(), own, lambda: library, None)
+    w.spotify.add([(at(2025, 12, 31, 9), 120, "Old", "Zed", "", ""), (at(2026, 12, 29, 9), 240, "ONE", "Ann", "Set", "x1"), (at(2026, 1, 5, 9), 600, "Two", "Bo", "Other", "")])
+    y = w.make("2026")
+    expect((y["plays"], y["minutes"], y["songs_n"], y["artists_n"]), (4, 20, 2, 2), "the year")
+    expect([(s["title"], s["artist"], s["n"], s["file"]) for s in y["songs"]], [("One", "Ann", 3, "Ann/One.mp3"), ("Two", "Bo", 1, "")], "the same song from both places is one song")
+    expect((y["first"]["title"], y["big"]["day"], y["run"], y["new_songs"], y["was"]["minutes"], y["earlier"]), ("Two", "2026-01-05", {"from": "2026-12-29", "days": 3}, 2, 2, True), "days")
+    expect(sorted(g["name"] for g in y["genres"]), ["Pop", "Rock"], "genres")
+    expect((w.make("2026-12")["plays"], w.make("2026-12-28")["plays"], w.make("2026-12-21")["plays"], w.make("all")["plays"], w.make("2024")["plays"]), (3, 3, 0, 5, 0), "other periods")
+    expect([wrapped.before(x) for x in ("2026", "2026-01", "2026-01-05", "all")], ["2025", "2025-12", "2025-12-29", ""], "what came before")
+    expect(([x["id"] for x in w.choices()["years"]], w.choices()["spotify"]["plays"]), (["2026", "2025"], 3), "what can be chosen")
+    for bad in ("", "x", "2026-13", "../x"):
+        try:
+            w.make(bad)
+            raise AssertionError(bad)
+        except md.organizer._Plain:
+            pass
+    w.spotify.forget()
+    expect((w.make("2026")["plays"], w.make("all")["earlier"]), (2, False), "and out again")
+    base = {"top_artist": .1, "artist": "A", "artists": 9, "night": 0, "morning": 0, "again": 3, "songs": 50, "weekend": 0, "a_day": 20, "peak": 17}
+    kinds = [wrapped.kind_of_listener(dict(base, **m))["name"] for m in ({}, {"top_artist": .4}, {"night": .5}, {"morning": .5}, {"again": 9}, {"again": 1.2}, {"weekend": .6}, {"a_day": 300})]
+    expect(kinds, ["The Regular", "The Devotee", "The Night Owl", "The Early Bird", "The Repeater", "The Explorer", "The Weekender", "The Marathoner"], "kinds of listeners")
 
 
 @check("Every public version: the list from GitHub, going back to one, and staying there")
@@ -5637,6 +5713,20 @@ def _(root):
     expect(set(re.findall(r'ask\("(\w+)"', mini)) - set(re.findall(r'm\.do === "(\w+)"', listen)) - {"here"}, set(), "what the mini player asks the app for")
     code = Path(md.__file__).read_text(encoding="utf-8")
     expect('path in ("/api/join", "/api/part")' in code and "self._token() != APP.token or not self._is_token" in code, True, "a phone or another page gets no sound there")
+
+
+@check("YouTube next to the app: every button is known to the window, and nothing but a YouTube link gets to the Download box")
+def _(root):
+    here = Path(md.__file__).resolve().parent
+    frame, page = (here / "yt.html").read_text(encoding="utf-8"), (here / "ytside.js").read_text(encoding="utf-8")
+    rust = here / "desktop" / "src" / "side.rs"
+    asked = {"side-" + a for a in re.findall(r'\bapp\("(\w+)"', frame)} | set(re.findall(r'/nightsung/(side[a-z-]*)"', page))
+    expect(asked, {"side", "side-go", "side-back", "side-close", "side-corner", "side-wide", "side-pause"}, "what the pages ask the window for")
+    if rust.is_file():
+        code = rust.read_text(encoding="utf-8") + (here / "desktop" / "src" / "main.rs").read_text(encoding="utf-8")
+        expect([a for a in asked if '"%s" =>' % a not in code], [], "asked for, and the window doesn't know it")
+        expect('u.scheme() == "https" && belongs(u)' in code, True, "only YouTube opens there")
+    expect('/^https:\\/\\/www\\.youtube\\.com\\/(watch\\?v=|shorts\\/)[\\w-]+$/' in page and "innerHTML = n." not in frame, True, "what YouTube's page says is only text")
 
 
 @check("None of these checks asked a real site whether the internet is there")

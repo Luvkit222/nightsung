@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>YouTube in Nightsung</title>
+<style>
+  /* The frame around YouTube in the app's window (desktop/src/side.rs): the buttons on top, and the edge that makes it wider. YouTube's
+     own page lies over the rest. This page only shows and asks; ytside.js in the app's page does its part over the same channel. */
+  :root { --solid: #141415; --text: #F1F1EF; --grey: #A09F9B; --accent: #F1F1EF; --on-accent: #141415; --row: #242426; --line: #2E2E31; color-scheme: dark; }
+  * { box-sizing: border-box; } html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { background: var(--solid); color: var(--text); font: 14px/1.3 Figtree, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
+  #edge { position: fixed; left: 0; top: 0; bottom: 0; width: 6px; cursor: ew-resize; background: var(--line); touch-action: none; } #edge:hover, #edge.on { background: var(--accent); }
+  #edge:focus-visible { outline: 2px solid var(--accent); }
+  .bar { display: flex; align-items: center; gap: 2px; height: 46px; padding: 0 8px 0 12px; }
+  button { flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; } button:hover:not(:disabled) { background: var(--row); } button:active:not(:disabled) { transform: scale(.94); } button:disabled { opacity: .35; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; } svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  form { flex: 1; min-width: 0; margin: 0 4px; } input { width: 100%; height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--row); color: var(--text); font: inherit; user-select: text; -webkit-user-select: text; } input::placeholder { color: var(--grey); }
+  #get { width: auto; padding: 0 12px; grid-auto-flow: column; gap: 7px; font: inherit; font-weight: 600; } #get:not(:disabled) { background: var(--accent); color: var(--on-accent); } #get:not(:disabled):hover { background: var(--accent); filter: brightness(.92); }
+  #name { display: none; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 4px; font-weight: 600; }
+  .corner #edge, .corner form, .corner #back, .corner #home, .corner #song { display: none; } .corner #name { display: block; } .corner .bar { height: 38px; padding: 0 4px 0 10px; } .corner button { height: 30px; } .corner #get { width: 30px; padding: 0; } .corner #get span { display: none; }
+  @media (max-width: 455px) { #get { width: 34px; padding: 0; } #get span { display: none; } }
+</style>
+</head>
+<body>
+<div id="edge" role="separator" aria-orientation="vertical" aria-label="Make YouTube wider or narrower" tabindex="0"></div>
+<div class="bar">
+  <button id="back" title="Back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+  <button id="home" title="YouTube's front page" aria-label="YouTube's front page"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1Z"/></svg></button>
+  <form id="find"><input id="q" type="search" placeholder="Search YouTube" aria-label="Search YouTube" autocomplete="off" spellcheck="false"></form>
+  <span id="name"></span>
+  <button id="song" title="Find the song that's playing" aria-label="Find the song that's playing" disabled><svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg></button>
+  <button id="get" title="Download the song in this video to your library" aria-label="Download the song in this video" disabled><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg><span>Get</span></button>
+  <button id="corner"></button>
+  <button id="close" title="Close YouTube" aria-label="Close YouTube"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+</div>
+<script>
+  "use strict";
+  const $ = id => document.getElementById(id), line = new BroadcastChannel("nightsung-yt"), app = (what, q) => window.open("/nightsung/side-" + what + (q ? "?" + new URLSearchParams(q) : ""));
+  const SMALL = '<svg viewBox="0 0 24 24"><path d="M20 11V6a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h5"/><rect x="13" y="14" width="8" height="6" rx="1"/></svg>', BIG = '<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="M14 5v14"/></svg>';
+  const video = u => { try { const a = new URL(u); return a.pathname === "/watch" && a.searchParams.get("v") ? "https://www.youtube.com/watch?v=" + a.searchParams.get("v") : /^\/shorts\/[\w-]+/.test(a.pathname) ? "https://www.youtube.com" + a.pathname : ""; } catch (e) { return ""; } };
+  const search = q => app("go", { u: "https://www.youtube.com/results?" + new URLSearchParams({ search_query: q }) });
+  let at = "", song = null, was = null;
+  function corner(on) { document.body.classList.toggle("corner", on); const b = $("corner"); b.innerHTML = on ? BIG : SMALL; b.title = on ? "Back to the side" : "Small, in the corner"; b.setAttribute("aria-label", b.title); }
+  corner(false);
+  /** From the window, once a second: {url, title, playing, corner}. Only shown as text. */
+  window.now = n => {
+    at = n.url; const one = video(at), name = String(n.title || "YouTube").replace(/^\(\d+\)\s*/, "").replace(/ - YouTube$/, "");
+    $("get").disabled = !one; $("name").textContent = $("name").title = name; if (document.body.classList.contains("corner") !== n.corner) corner(n.corner);
+    line.postMessage({ playing: !!n.playing });
+  };
+  line.onmessage = ev => { const m = ev.data || {}; if ("song" in m) { song = m.song; $("song").disabled = !song; $("song").title = song ? "Find “" + song.title + "” on YouTube" : "Play a song, and this finds it on YouTube"; }
+    for (const n in m.colours || {}) if (m.colours[n]) document.documentElement.style.setProperty(n, m.colours[n]); if ("dark" in m) document.documentElement.style.colorScheme = m.dark ? "dark" : "light"; };
+  $("find").onsubmit = ev => { ev.preventDefault(); const q = $("q").value.trim(); if (/^https:\/\/((www|m|music)\.)?(youtube\.com|youtu\.be)\//.test(q)) app("go", { u: q }); else if (q) search(q); $("q").blur(); };
+  $("back").onclick = () => app("back"); $("home").onclick = () => app("go", { u: "https://www.youtube.com/" }); $("close").onclick = () => app("close");
+  $("corner").onclick = () => { corner(!document.body.classList.contains("corner")); app("corner"); };
+  $("song").onclick = () => { if (song) { $("q").value = song.by + " " + song.title; search($("q").value); } }; $("get").onclick = () => { const u = video(at); if (u) line.postMessage({ get: u }); };
+  // the edge: as wide as it's dragged. The page moves under the mouse meanwhile, so it goes by the screen.
+  let from = 0, first = 0, next = 0; const edge = $("edge"), wide = w => { cancelAnimationFrame(next); next = requestAnimationFrame(() => app("wide", { w: Math.round(w) })); };
+  edge.onpointerdown = ev => { from = ev.screenX; first = innerWidth; edge.setPointerCapture(ev.pointerId); edge.classList.add("on"); };
+  edge.onpointermove = ev => { if (edge.classList.contains("on")) wide(first + from - ev.screenX); }; edge.onpointerup = edge.onpointercancel = () => edge.classList.remove("on");
+  edge.onkeydown = ev => { const by = { ArrowLeft: 30, ArrowRight: -30 }[ev.key]; if (by) { ev.preventDefault(); wide(innerWidth + by); } };
+  addEventListener("contextmenu", ev => { if (!ev.target.closest("input")) ev.preventDefault(); });
+  addEventListener("keydown", ev => { if (ev.ctrlKey && ev.key.toLowerCase() === "y") { ev.preventDefault(); app("close"); } });
+  line.postMessage({ hello: true });
+</script>
+</body>
+</html>

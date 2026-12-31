@@ -8,6 +8,7 @@
 mod bar;
 mod mini;
 mod ready;
+mod side;
 mod visit;
 
 use std::io::{Read, Write};
@@ -297,13 +298,16 @@ fn asked(app: &AppHandle, url: &Url, port: u16) -> bool {
         "mini-move" => mini::drag(&app),
         "mini-close" => mini::close(&app),
         "mini-app" => focus_main(&app),
+        "side" => side::open(&app, port, &url),
+        "side-close" => side::close(&app),
+        other if other.starts_with("side-") => side::act(&app, other, &url),
         _ => {}
     });
     true
 }
 
 fn focus_main(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window("main") {
+    if let Some(window) = app.get_window("main") {
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
@@ -358,7 +362,7 @@ fn main() {
                     false
                 })
                 // the page can tell that it's in this window, and gets to see what's dropped on it
-                .initialization_script("window.NIGHTSUNG_WINDOW = 3;")
+                .initialization_script("window.NIGHTSUNG_WINDOW = 4;")
                 .initialization_script(launch)
                 .disable_drag_drop_handler()
                 .on_new_window(move |url, _features| {
@@ -382,8 +386,10 @@ fn main() {
             // YouTube's window may be open or hidden: it goes when this one closes
             let closing = app.handle().clone();
             window.on_window_event(move |event| {
-                if matches!(event, WindowEvent::Destroyed) {
-                    closing.exit(0);
+                match event {
+                    WindowEvent::Destroyed => closing.exit(0),
+                    WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => side::resized(&closing),
+                    _ => {}
                 }
             });
 

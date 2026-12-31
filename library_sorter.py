@@ -358,6 +358,7 @@ class Library:
         self.name_style, self.tidy = options.get("name_style") or namer.NORMAL, options.get("tidy") or (lambda t: t)
         self.root = Path(root)
         self.incoming = self.root / INCOMING
+        self.later = None                      # empty folders to remove when the download is over (tidy_later)
         self.ask_type = release_type or MUSICBRAINZ.release_type
         self.tries, self.pause = tries, pause
         self._types = {}            # (artist, release) -> (type, check) for this run
@@ -751,7 +752,20 @@ class Library:
 
     def _tidy_incoming(self, src):
         parents = [p for p in Path(src).parents if self.incoming in p.parents]
-        self._tidy(parents)
+        if self.later is None:
+            self._tidy(parents)
+        else:
+            self.later.append(parents)
+
+    def tidy_later(self):
+        """While songs still come in, an empty folder in _Incoming may be the one the next song is about to be saved in. So they
+        stay until tidy_now()."""
+        self.later = []
+
+    def tidy_now(self):
+        waiting, self.later = self.later or [], None
+        for parents in waiting:
+            self._tidy(parents)
 
     def file_song(self, path, forced=None):
         """File one finished song. Never raises: a problem becomes a "stuck" Result.

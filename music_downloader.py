@@ -96,7 +96,7 @@ VIDEO_MARK = "@@VIDEO@@"       # ...and videos.py
 VIDEOS_WAIT = "Music videos have to wait until YouTube is back. Click Try again then."
 FINDER_FILE = APP_DIR / "songfinder.py"        # looks up a song's words
 FIND_MARK = "@@FIND@@"
-PAGE_PARTS = {"/launch.js": "text/javascript", "/gapless.js": "text/javascript", "/cards.js": "text/javascript", "/studio.js": "text/javascript", "/visual.js": "text/javascript", "/depth.js": "text/javascript", "/studio.css": "text/css", "/copylists.js": "text/javascript", "/covers.js": "text/javascript", "/titlebar.js": "text/javascript", "/welcome.js": "text/javascript", "/dropin.js": "text/javascript", "/dropin.css": "text/css", "/places.js": "text/javascript", "/fresh.js": "text/javascript", "/about.js": "text/javascript", "/welcome.css": "text/css", "/covers.css": "text/css", "/insync.js": "text/javascript", "/library.js": "text/javascript", "/library.css": "text/css", "/more.js": "text/javascript", "/more.css": "text/css",
+PAGE_PARTS = {"/launch.js": "text/javascript", "/gapless.js": "text/javascript", "/cards.js": "text/javascript", "/studio.js": "text/javascript", "/visual.js": "text/javascript", "/depth.js": "text/javascript", "/studio.css": "text/css", "/copylists.js": "text/javascript", "/covers.js": "text/javascript", "/titlebar.js": "text/javascript", "/welcome.js": "text/javascript", "/dropin.js": "text/javascript", "/dropin.css": "text/css", "/places.js": "text/javascript", "/fresh.js": "text/javascript", "/about.js": "text/javascript", "/wrapped.js": "text/javascript", "/ytside.js": "text/javascript", "/wrapped.css": "text/css", "/welcome.css": "text/css", "/covers.css": "text/css", "/insync.js": "text/javascript", "/library.js": "text/javascript", "/library.css": "text/css", "/more.js": "text/javascript", "/more.css": "text/css",
               "/newer.js": "text/javascript", "/latest.js": "text/javascript", "/latest.css": "text/css",
               "/assist.js": "text/javascript", "/assist.css": "text/css",
               "/phone.js": "text/javascript", "/phone.css": "text/css",
@@ -545,6 +545,7 @@ class Filing:
 
     def __init__(self, app, item, library, live):
         self.app, self.item, self.library, self.live = app, item, library, live
+        library.tidy_later()
         self.exact = False        # spotDL is telling us exactly which file is which song
         self.busy = collections.Counter()   # song name -> how many of it spotDL is fetching now
         self.before = set(library.incoming_files())
@@ -580,6 +581,7 @@ class Filing:
         """Wait for the filing to end, then deal with anything left over."""
         self.jobs.put(None)
         self.thread.join()
+        self.library.tidy_now()
         self._sweep(seen - finished, finished)
         self._remember_leftovers()
 
@@ -2577,6 +2579,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self._send_media(file)
             else:
                 self.send_error(404)
+        elif path == "/yt.html":                # the buttons around YouTube, in the app's window (desktop/src/side.rs)
+            self._send_bytes((APP_DIR / "yt.html").read_bytes(), "text/html; charset=utf-8", "no-store")
         elif path == "/mini.html":              # the small window that stays on top (desktop/src/mini.rs)
             try:
                 self._send_bytes((APP_DIR / "mini.html").read_bytes(), "text/html; charset=utf-8", "no-store")

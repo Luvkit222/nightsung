@@ -16,8 +16,8 @@ The app remembers your songs and their covers, so when you start it again they s
 
 There are two downloads on the [Releases page](https://github.com/Luvkit222/nightsung/releases). Both hold the same app.
 
-- **The setup** (`Nightsung-Setup-1.5.0.exe`): double-click it, pick the folder you want, tick **Put a shortcut on the desktop** if you want one, and click **Install**. To remove the app, use **Settings > Apps** in Windows. Your music, settings and playlists stay.
-- **The zip** (`Nightsung-1.5.0.zip`): nothing is installed. Unpack all of it into a folder of your own and double-click **Nightsung** in there. To remove it, delete the folder.
+- **The setup** (`Nightsung-Setup-1.6.0.exe`): double-click it, pick the folder you want, tick **Put a shortcut on the desktop** if you want one, and click **Install**. To remove the app, use **Settings > Apps** in Windows. Your music, settings and playlists stay.
+- **The zip** (`Nightsung-1.6.0.zip`): nothing is installed. Unpack all of it into a folder of your own and double-click **Nightsung** in there. To remove it, delete the folder.
 
 It needs Python 3.11 or newer; if that's missing, the setup tells you how to get it from the Microsoft Store.
 
@@ -295,11 +295,12 @@ Some songs can't be found on YouTube, so they can stay in the Missing list.
 
 ## Watch it work
 
-While something downloads, **Live sort**, on the **Activity** page, shows where each song goes, with its album cover, its title and its artist. A song only lands once its file has really been moved. There are three ways to watch:
+While something downloads, **Live sort**, on the **Activity** page, shows where each song goes, with its album cover, its title and its artist. A song only lands once its file has really been moved. Pick how you want to watch:
 
 - **Tornado**: the covers spin until their songs are done, and then drop into their folders.
 - **Black hole**: they circle it, and fall in.
 - **Portal**: they go into one ring of light and come out of the other, over their folder. The rings take the colour of each cover.
+- **Vinyl crate**: the easiest one to read. The songs still to come stand in a crate of records and flip past, with the name of the one in front on the crate. The ones coming in are held up while their record slides out, and then drop into the crate of their folder.
 - **Simple**: three plain lists, **Found**, **Folders** and **Failed**.
 
 Click **Watch a demo** to see it with made-up songs, or switch it off. If Windows is set to show less movement, it starts with **Simple**.
@@ -351,6 +352,32 @@ Switch on **Use it on your phone** in Settings, then point your phone's camera a
 The app opens on **Home**: the songs you played last, songs that came in this week, your top artists, new releases from your artists, **On this day** (what you played a year ago) and your **Liked songs**. Click the heart on the player, or right-click a song, to like it. In the Library, **Liked** shows only those, and **Find by words** finds a song from a line you remember (it reads the words saved with your songs).
 
 When a new month starts, Home offers **Your month as a picture**: your top songs and artists of the month before, in a tall shape for stories or a post. **Copy picture** or **Save picture** (it lands in your Downloads folder). It's drawn on this PC and only goes somewhere if you share it.
+
+## YouTube next to your music
+
+Click **YouTube** in the menu, or press **Ctrl+Y**, and YouTube opens on the right side of the window, next to your library. It's the real YouTube: search, watch, and sign in if you want your own videos (you type your password on Google's own page; Nightsung never sees it). YouTube shows its ads there, as it does everywhere.
+
+- **The note** at the top looks for the song that's playing, such as its music video.
+- **Get** puts the video's link in the Download box, so you can check that it's the right song and add it to your library.
+- **The small picture** shrinks the video into the corner, so the whole app is there again. Click it once more to get back to the side.
+- Drag the left edge to make it wider or narrower. It remembers how wide it was, and carries on with the video you were watching while the app stays open.
+- When a video starts, your music pauses, and goes on when the video stops. Start your music yourself, and the video pauses.
+- **Look on YouTube**, on any song, opens here too.
+
+This needs the window program of version 1.6.0. If you got 1.6.0 through the update inside the app, download the setup once and run it over your copy; your songs and settings stay. Without it, links open in your browser as before.
+
+## Your Wrapped
+
+Click **Wrapped** in the menu, and choose a year, a month, this week or all time. It's a show with your own music: how long you listened, your top songs and artists, your biggest day, your longest run of days, and what kind of listener you are. The ring you see is drawn from your real listening: every line is a day.
+
+Click on the right to go on and on the left to go back, or use the arrow keys. Space pauses, and Esc closes. At the end there's a picture to save or copy, and a playlist of your top songs.
+
+Nightsung counts from the day you first use it. To add what you played before, ask Spotify for your history on its [privacy page](https://www.spotify.com/account/privacy/):
+
+- **Account data** has the last year, and takes a few days.
+- **Extended streaming history** has all of it, and can take up to 30 days.
+
+When the .zip arrives, choose it under **Wrapped**. You can add both; nothing counts twice. Only the songs, the times and how long you listened are kept, on your PC.
 
 ## Listening
 

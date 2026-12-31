@@ -1,8 +1,9 @@
 // Live sort: while music comes in, its covers go round until they're here, and then land in their folder (the Activity page).
-// It only shows what the app says has really happened, or the labelled demo. Four ways to see the same thing:
+// It only shows what the app says has really happened, or the labelled demo. Five ways to see the same thing:
 //   tornado   the covers go round in a whirlwind; what's coming in hangs at the front, and drops out of the bottom into its folder
 //   hole      they circle a black hole; each one falls in, and its folder lights up
 //   portal    they're pulled into one ring of light, and come out of the other one, over their folder; what fails is thrown back out
+//   crate     they stand in a crate of records and flip past; the ones coming in are held up with their record out, and drop into their folder
 //   simple    three plain lists: Found, Folders and Failed
 (function () {
   "use strict";
@@ -12,7 +13,7 @@
   const { $, el, icon, put, plural, post, toast, lost, ask, copyText, keep, kept, served } = MD;
   const calm = matchMedia("(prefers-reduced-motion: reduce)"), small = matchMedia("(max-width: 620px)");
   const TAU = Math.PI * 2, SETTLED = { filed: 1, look: 1, owned: 1, held: 1 }, WAITING = { found: 1, busy: 1 };
-  const MODES = [["tornado", "Tornado"], ["hole", "Black hole"], ["portal", "Portal"], ["simple", "Simple"]];
+  const MODES = [["tornado", "Tornado"], ["hole", "Black hole"], ["portal", "Portal"], ["crate", "Vinyl crate"], ["simple", "Simple"]];
   const mix = (a, b, t) => a + (b - a) * t, soft = t => t * t * (3 - 2 * t), out = t => 1 - Math.pow(1 - t, 3), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const cloudRuns = () => { const c = ((MD.state() || {}).more || {}).scdl; return !!c && c.status === "running"; };
   const run = () => cloudRuns() || (MD.state() && MD.state().queue || []).some(i => i.status === "downloading");
@@ -357,7 +358,66 @@
         const b = (q - .34) / .66; return { x: mix(x, to.x, soft(b)), y: mix(y, to.y, b * b) - Math.sin(Math.PI * b) * 130, k: mix(.5, to.k, b), turn: b * 540 };
       }
     };
-    const scene = () => ({ hole, portal })[using()] || tornado;
+
+    // ---- a crate of records ----------------------------------------------------------------------------------
+    // The ones on their way stand behind each other on the left, and tip forward one by one, as when you dig through them.
+    const crate = {
+      rings: () => [[0, small.matches ? 8 : 13]], turns: [0], long: 1.35, name: null, near: 99, beat: 0,
+      size: () => Math.min(H * .4, W * (small.matches ? .3 : .19)),
+      foot: () => [W * (small.matches ? .25 : .23), H * .84],
+      at() { const [x, y] = this.foot(); return [x, y - this.size() * 1.4]; },
+      hold: n => (small.matches ? [.62, .62, .5, .44] : [1.12, .98, .74, .6, .5])[n - 1] || .44,
+      gap(n) { return SIZE() * this.hold(n) * (small.matches ? 1.3 : 1.62); },
+      busy(j, n) { return [W * (small.matches ? .7 : .69) + (j - (n - 1) / 2) * this.gap(n) - SIZE() * this.hold(n) * .2, H * .43 + Math.sin(time * 1.3 + j * 1.9) * 4]; },
+      seed() { stars = Array.from({ length: 34 }, () => ({ x: Math.random(), y: Math.random(), r: Math.random() * 1.2 + .4, a: Math.random() * TAU })); },
+      /** Where one of them stands: how far back it is, and how far it has tipped over. */
+      stand(t) {
+        const n = t.of, now = Math.floor(this.beat) + soft(clamp((this.beat % 1 - .5) / .5, 0, 1)); let d = ((t.slot - now) % n + n) % n; if (d > n - 1) d -= n;
+        const [x, y] = this.foot(), over = Math.max(0, -d), deep = Math.max(0, d), k = this.size() / SIZE() * (1 - deep * .026);
+        if (d > -.5 && d < this.near) { this.near = d; this.name = t.s; }
+        return { x: x + Math.sin(t.slot * 7.3) * 2.5, foot: y - deep * H * .021, k, tip: over * 96, o: d > n - 2 ? n - 1 - d : over > .9 ? (1 - over) * 10 : 1, z: 46 - Math.round(deep * 2) };
+      },
+      wood(g, x, y, w, h, tone, at) {
+        const c = g.createLinearGradient(x, y, x, y + h); c.addColorStop(0, tone[0]); c.addColorStop(1, tone[1]); g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, 3); g.fill();
+        g.save(); g.clip(); g.strokeStyle = "rgba(48,24,8,.2)"; g.lineWidth = 1;
+        for (let i = 1; i < 5; i++) { const yy = y + h * i / 5 + Math.sin(at * 3 + i * 2) * 2; g.beginPath(); g.moveTo(x, yy); g.bezierCurveTo(x + w * .3, yy + Math.sin(at + i) * 4, x + w * .6, yy - Math.cos(at * 2 + i) * 4, x + w, yy + Math.sin(i) * 2); g.stroke(); }
+        g.restore(); g.fillStyle = "rgba(255,226,180,.22)"; g.fillRect(x + 2, y, w - 4, 1);
+      },
+      paint(dt) {
+        this.beat += dt * .95; const [cx, foot] = this.foot(), S = this.size(), w = S * 1.26, top = foot - S * .2, bottom = Math.min(H - 8, foot + S * .24), L = cx - w / 2;
+        const bg = A.createRadialGradient(W * .5, H * .1, 10, W * .5, H * .3, Math.max(W, H) * .75); bg.addColorStop(0, "#4A3222"); bg.addColorStop(.45, "#291B14"); bg.addColorStop(1, "#130D0B"); A.fillStyle = bg; A.fillRect(0, 0, W, H);
+        stars.forEach(s => { A.beginPath(); A.arc(((s.x + time * .004) % 1) * W, (s.y + Math.sin(time * .25 + s.a) * .02) * H, s.r, 0, TAU); A.fillStyle = "rgba(255,222,176," + (.12 + .1 * Math.sin(time * .7 + s.a)) + ")"; A.fill(); });      // dust in the light
+        const floor = A.createLinearGradient(0, bottom - 10, 0, H); floor.addColorStop(0, "rgba(0,0,0,.5)"); floor.addColorStop(1, "rgba(0,0,0,.1)"); A.fillStyle = floor; A.fillRect(0, bottom - 6, W, H);
+        // behind the records: the inside of the crate, going back
+        const far = 13 * H * .021 * .92, k = .7; A.fillStyle = "#1A100A"; A.beginPath(); A.moveTo(L, bottom); A.lineTo(L, top); A.lineTo(cx - w / 2 * k, top - far); A.lineTo(cx + w / 2 * k, top - far); A.lineTo(L + w, top); A.lineTo(L + w, bottom); A.fill();
+        [[L, cx - w / 2 * k], [L + w, cx + w / 2 * k]].forEach(([a, b]) => { A.strokeStyle = "#8A5A33"; A.lineWidth = 6; A.lineCap = "round"; A.beginPath(); A.moveTo(a, top + 3); A.lineTo(b, top - far); A.stroke(); A.lineCap = "butt"; });
+        this.wood(A, cx - w / 2 * k, top - far - 4, w * k, 9, ["#7A4E2B", "#5C391E"], 5);
+        // in front of them: two boards, and a card with the name of the one you see
+        const h = (bottom - top - 5) / 2; this.wood(B, L - 3, top, w + 6, h, ["#B98148", "#96632F"], 1); this.wood(B, L - 3, top + h + 5, w + 6, h, ["#A87340", "#845528"], 2);
+        B.fillStyle = "rgba(30,14,4,.55)"; [[L + 7, top + h / 2], [L + w - 7, top + h / 2], [L + 7, bottom - h / 2], [L + w - 7, bottom - h / 2]].forEach(([x, y]) => { B.beginPath(); B.arc(x, y, 2, 0, TAU); B.fill(); });
+        const waits = [...tiles.values()].some(t => t.s.state === "found"); if (!waits) this.name = null; this.near = 99;
+        const pw = w * .8, ph = Math.min(44, bottom - top - 12), px = cx - pw / 2, py = (top + bottom) / 2 - ph / 2;
+        B.fillStyle = "#F3E7CF"; B.beginPath(); B.roundRect(px, py, pw, ph, 3); B.fill();
+        const fit = (text, font, max) => { B.font = font; if (B.measureText(text).width <= max) return text; let n = text.length; while (n > 1 && B.measureText(text.slice(0, n) + "…").width > max) n--; return text.slice(0, n).trimEnd() + "…"; };
+        const s = this.name, face = getComputedStyle(live).fontFamily; B.textAlign = "center"; B.textBaseline = "middle"; B.fillStyle = "#2A1A0E"; B.fillText(fit(s ? s.title : "All of them are out", "650 14px " + face, pw - 16), cx, py + ph * (s && s.artist ? .34 : .5));
+        if (s && s.artist) { B.fillStyle = "#6B543F"; B.fillText(fit(s.artist, "500 12.5px " + face, pw - 16), cx, py + ph * .7); } B.textAlign = "start"; B.textBaseline = "alphabetic";
+        // the ones coming in: their record slides out as the song gets here
+        tiles.forEach(t => { if (t.s.state === "busy" && !t.go) this.disc(t.x + SIZE() * t.k * (.16 + .4 * (t.s.p || 0)), t.y, SIZE() * t.k * .47, t.o, hue(t.s)); });
+      },
+      disc(x, y, r, o, tone) {
+        B.save(); B.globalAlpha = o; B.beginPath(); B.arc(x, y, r, 0, TAU); B.fillStyle = "#0C0B0C"; B.fill(); B.lineWidth = .7;
+        for (let i = 0; i < 7; i++) { B.beginPath(); B.arc(x, y, r * (.46 + i * .075), 0, TAU); B.strokeStyle = "rgba(255,255,255," + (i % 3 ? .05 : .1) + ")"; B.stroke(); }
+        const a = time * 2.4; for (const q of [a, a + Math.PI]) { B.beginPath(); B.moveTo(x, y); B.arc(x, y, r * .98, q, q + .38); B.fillStyle = "rgba(255,255,255,.07)"; B.fill(); }
+        B.beginPath(); B.arc(x, y, r * .33, 0, TAU); B.fillStyle = "rgb(" + (tone || [240, 160, 80]).join(",") + ")"; B.fill(); B.beginPath(); B.arc(x, y, r * .045, 0, TAU); B.fillStyle = "#0C0B0C"; B.fill(); B.restore();
+      },
+      /** Up, over its own crate, and down into it. */
+      filed(q, f, to) {
+        const high = Math.min(f.y, to.y - SIZE() * .75) - 6;
+        if (q < .62) { const a = q / .62, e = soft(a); return { x: mix(f.x, to.x, e), y: mix(f.y, high, e) - Math.sin(Math.PI * a) * 30, k: mix(f.k, Math.max(.5, to.k), e), turn: Math.sin(Math.PI * a) * -9 }; }
+        const b = (q - .62) / .38, e = b * b; return { x: to.x, y: mix(high, to.y, e), k: mix(Math.max(.5, to.k), to.k, e), turn: 0 };
+      }
+    };
+    const scene = () => ({ hole, portal, crate })[using()] || tornado;
 
     // ---- the covers ----------------------------------------------------------------------------------------
     function tile(s) {
@@ -378,7 +438,7 @@
       const r = node.getBoundingClientRect(), b = box.getBoundingClientRect();
       return { x: r.left + r.width / 2 - b.left, y: r.top + r.height / 2 - b.top, k: k || r.width / SIZE() };
     }
-    const SIZE = () => small.matches ? 48 : 64;
+    const SIZE = () => (small.matches ? 48 : 64) * (using() === "crate" ? 2 : 1);
 
     function place(t, dt) {
       const sc = scene(), ease = 1 - Math.exp(-dt * 4.2);
@@ -394,9 +454,15 @@
         if (q >= 1) { t.el.remove(); going.splice(going.indexOf(t), 1); g.done(); }
         return;
       }
+      if (sc.stand && t.s.state !== "busy") {
+        const p = sc.stand(t), S = SIZE(); if (t.fresh) { t.fresh = false; t.k = p.k; t.o = 0; t.lift = 0; }
+        t.lift = mix(t.lift == null ? 0 : t.lift, 1, ease); t.o = p.o * t.lift; t.k = p.k; t.x = p.x; t.y = p.foot - S * p.k / 2; t.w = 0; t.z = p.z;
+        t.el.style.transform = "translate(-50%,-50%) translate(" + t.x.toFixed(1) + "px," + p.foot.toFixed(1) + "px) perspective(900px) rotateX(" + (-p.tip).toFixed(1) + "deg) scale(" + p.k.toFixed(3) + ") translateY(-50%)";
+        t.el.style.opacity = t.o.toFixed(3); t.el.style.zIndex = p.z; t.words.style.opacity = 0; return;
+      }
       let x, y, k, o, z, words;
       if (t.s.state === "busy") {
-        [x, y] = sc.busy(t.slot, t.of); k = 1.14; o = 1; z = 110 + t.slot; words = 1;
+        [x, y] = sc.busy(t.slot, t.of); k = sc.hold ? sc.hold(t.of) : 1.14; o = 1; z = 110 + t.slot; words = 1;
       } else {
         const want = spin[t.ring] + t.slot / t.of * TAU;
         let by = (want - t.angle) % TAU; if (by > Math.PI) by -= TAU; if (by < -Math.PI) by += TAU;

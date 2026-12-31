@@ -81,7 +81,7 @@ pub fn show(app: &AppHandle, port: u16, url: &Url) {
     let shown = toast
         .on_activated(move |what| {
             crate::focus_main(&handle);
-            if let Some(main) = handle.get_webview_window("main") {
+            if let Some(main) = crate::side::webview(&handle, "main") {
                 let _ = main.eval(match what.as_deref() {
                     Some("play") => format!("window.MD && MD.offers && MD.offers.play({id})"),
                     _ => "window.MD && MD.goTo && MD.goTo('download')".to_owned(),

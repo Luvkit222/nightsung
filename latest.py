@@ -25,6 +25,7 @@ import rules
 import smart
 import songbook
 import twins
+import wrapped
 
 WANTED = (".mp3", ".m4a", ".mp4", ".wav")        # the kinds of file you like your songs to be
 FOUR = (".m4a", ".mp4")
@@ -36,6 +37,7 @@ class Latest:
         owned = lambda: app._owned(Path(app.settings.get("save_folder") or "."))
         self.plays = plays.Plays(self.folder, self.lock)
         self.selflists = plays.SelfLists(self.folder, self.book, self.plays, self._library)
+        self.wrapped = wrapped.Wrapped(self.folder, self.lock, self.plays, self.songs, lambda: app.pick("file", str(Path.home() / "Downloads")))
         self.stuck = incoming.Stuck(app, owned, self._idle)
         self.backup = backup.Backup(self.folder, self.lock, self.changed, self.book.library)
         self.phone = phone.Phone(self.folder, self.lock, self.changed, self.book, self.plays)
@@ -369,6 +371,19 @@ class Latest:
         with self.lock:
             here = {s["file"] for s in self.book.songs}
         return self.plays.story(str(data.get("month") or ""), here)
+
+    def do_wrapped(self, data):
+        return self.wrapped.make(str(data.get("which") or ""))
+
+    def do_wrapped_choices(self, data):
+        return self.wrapped.choices()
+
+    def do_wrapped_bring(self, data):
+        return self.wrapped.bring()
+
+    def do_wrapped_forget(self, data):
+        self.wrapped.spotify.forget()
+        return {"message": "Your Spotify history is out of Nightsung again. The file from Spotify is still where it was."}
 
     # ---- things to look at later ---------------------------------------------------------------------------
     def _save_later(self):
