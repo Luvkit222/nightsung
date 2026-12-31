@@ -12,7 +12,7 @@
   const CATS = [["general", "General", "sliders"], ["downloads", "Downloads", "down"], ["files", "Library & files", "folder"],
     ["playback", "Playback & lyrics", "note"], ["ai", "AI", "spark"], ["devices", "Phone & backup", "drive"]];
   const WHERE = {
-    "Opening the app": "general", "Start button": "general", "Animations": "general", "Colours": "general",
+    "Opening the app": "general", "Launch animation": "general", "Start button": "general", "Animations": "general", "Colours": "general",
     "By itself": "downloads", "YouTube": "downloads", "Small offers": "downloads", "Downloads": "downloads", "Songs I already have": "downloads", "Music videos": "downloads", "Suggestions": "downloads",
     "Filing": "files", "File names": "files",
     "Listening": "playback", "Words": "playback", "What is this song?": "playback",

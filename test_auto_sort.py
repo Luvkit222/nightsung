@@ -1914,8 +1914,8 @@ def _(root):
 
 # What the page doesn't offer on a phone, and what a phone may not do.
 AT_THE_PC = set("""show setup check open_folder pick_folder quit match_file song_show more_ai_key more_backup_choose more_carry_choose more_phone_code
-more_phone_here more_phone_off more_phone_on more_phone_qr more_scdl_install more_shortcut more_song_folder more_sync_setup more_update_check more_update_now""".split())
-OPTIONS_AT_THE_PC = {"phone", "start_button", "ai_address", "auto_tempo", "auto_update"}
+more_phone_here more_phone_off more_phone_on more_phone_qr more_scdl_install more_launch_covers more_shortcut more_song_folder more_sync_setup more_update_check more_update_now""".split())
+OPTIONS_AT_THE_PC = {"phone", "start_button", "ai_address", "auto_tempo", "auto_update", "launch"}
 
 
 @check("Your phone may ask only for what its page needs: every button is on one list or the other")
@@ -4744,6 +4744,41 @@ def _(root):
             expect((tagger.read(songs / "b.mp3") == was, picture in (songs / "b.mp3").read_bytes(), app.cleanup.undo_count()), (True, False, 0), "the song that is there is put back, and nothing is left to undo: " + how)
             if how == "at once":
                 expect(app.cleanup.told.split("put back. ")[1], "1 couldn't be, because they were moved or changed since.", "what the page says")
+
+
+# ---- the launch animation ------------------------------------------------------------------------------
+
+@check("Launch animation: the choices are the same everywhere, a phone gets none, and only a real picture is kept for the covers")
+def _(root):
+    import base64, extras, phone
+    here = Path(md.__file__).resolve().parent
+    names = re.findall(r'\bid: "([a-z]+)"', (here / "launch.js").read_text(encoding="utf-8").partition("STYLES")[2].partition("];")[0])
+    first, all_of_them = md.OPTIONS["launch"]
+    expect((sorted(names), first in names, "off" in names), (sorted(all_of_them), True, True), "the choices")
+    page, start = (here / "index.html").read_text(encoding="utf-8"), here / "desktop" / "splash" / "index.html"
+    expect((page.count("__MD_LAUNCH__"), "#launch=" in start.read_text(encoding="utf-8"), "launch" in phone.OPTIONS), (1, True, False), "the page, the starting screen and the phone")
+    root = Path(root)
+    kept, real = root / "launch_covers.jpg", extras.__file__
+    extras.__file__ = str(root / "extras.py")
+    try:
+        for bad in ("", "not base64!", base64.b64encode(b"<html>").decode(), base64.b64encode(b"\xff\xd8\xff" + b"0" * 1_600_000 + b"\xff\xd9").decode()):
+            try:
+                extras.Extras.do_launch_covers(None, {"jpg": bad})
+                expect(True, False, "that isn't a picture")
+            except extras.Plain:
+                pass
+        expect(kept.exists(), False, "nothing kept")
+        good = b"\xff\xd8\xff" + b"picture" + b"\xff\xd9"
+        extras.Extras.do_launch_covers(None, {"jpg": base64.b64encode(good).decode()})
+        expect((kept.read_bytes(), sorted(p.name for p in root.glob("launch_*"))), (good, ["launch_covers.jpg"]), "kept whole")
+    finally:
+        extras.__file__ = real
+
+
+@check("Library pages reach the bottom of the window: the list is measured again when anything around it changes")
+def _(root):
+    code = (Path(md.__file__).resolve().parent / "library.js").read_text(encoding="utf-8")
+    expect(("new ResizeObserver(" in code, code.count("roomFor(") >= 2), (True, True), "it measures again")
 
 
 # ---- the words, in time with the singing ------------------------------------------------------------

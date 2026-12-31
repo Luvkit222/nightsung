@@ -380,6 +380,9 @@ class Door:
         self.end_headers()
         self.wfile.write(body)
 
+    def _launch(self):
+        return "off"                     # a phone shows the page straight away
+
     def _dress(self, html):
         """The app's page, for a phone."""
         html = html.replace('<meta name="viewport" content="width=device-width, initial-scale=1">', HEAD, 1)

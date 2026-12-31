@@ -109,6 +109,45 @@ fn start_engine(dir: &Path) -> std::io::Result<()> {
     Err(last_error.unwrap_or_else(|| std::io::Error::other("no Python found")))
 }
 
+/// The launch animation for the starting screen: launch.js from the app's folder, with the choice from Settings and the picture
+/// with your covers. It only runs on the starting screen itself; the app's page asks for launch.js by its own.
+fn launch_script(dir: &Path) -> String {
+    let small = |name: &str, most: u64| {
+        let file = dir.join(name);
+        std::fs::metadata(&file).ok().filter(|m| m.len() <= most)?;
+        std::fs::read(file).ok()
+    };
+    let Some(code) = small("launch.js", 1 << 20).and_then(|b| String::from_utf8(b).ok()) else {
+        return String::new();
+    };
+    let settings: serde_json::Value = small("settings.json", 8 << 20)
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default();
+    let style = settings.get("launch").and_then(|v| v.as_str()).unwrap_or("hole");
+    if style == "off" {
+        return String::new();
+    }
+    let art = small("launch_covers.jpg", 2 << 20)
+        .filter(|_| matches!(style, "covers" | "surprise"))
+        .map(|jpg| format!("data:image/jpeg;base64,{}", base64(&jpg)));
+    let start = serde_json::json!({ "style": style, "art": art });
+    format!(
+        "if (location.protocol === 'tauri:' || location.hostname === 'tauri.localhost') {{ window.NIGHTSUNG_START = {start};\n{code}\n}}"
+    )
+}
+
+fn base64(data: &[u8]) -> String {
+    const LETTERS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
+    for part in data.chunks(3) {
+        let n = (u32::from(part[0]) << 16) | (u32::from(*part.get(1).unwrap_or(&0)) << 8) | u32::from(*part.get(2).unwrap_or(&0));
+        for i in 0..4 {
+            out.push(if i <= part.len() { LETTERS[(n >> (18 - 6 * i)) as usize & 63] as char } else { '=' });
+        }
+    }
+    out
+}
+
 /// Show a plain message on the splash page (it runs the page's own showError function).
 fn show_error(window: &WebviewWindow, splash_ready: &AtomicBool, title: &str, text: &str) {
     let started = Instant::now();
@@ -174,7 +213,7 @@ fn connect(app: AppHandle, window: WebviewWindow, engine_port: Arc<AtomicU16>, s
 }
 
 /// Show the app's page in place of the starting screen. A plain navigate would leave the starting screen in the window's
-/// history, and the back button of a mouse then leads to it.
+/// history, and the back button of a mouse then leads to it. The starting screen does it itself (openApp), once its animation is over.
 fn show_page(window: &WebviewWindow, splash_ready: &AtomicBool, port: u16) {
     let address = format!("http://127.0.0.1:{port}/");
     let there = || window.url().is_ok_and(|url| is_engine(&url, port));
@@ -183,8 +222,9 @@ fn show_page(window: &WebviewWindow, splash_ready: &AtomicBool, port: u16) {
         thread::sleep(Duration::from_millis(20));
     }
     if splash_ready.load(Ordering::SeqCst) {
-        let _ = window.eval(format!("location.replace({})", serde_json::Value::from(address.as_str())));
-        for _ in 0..40 {
+        let to = serde_json::Value::from(address.as_str());
+        let _ = window.eval(format!("window.openApp ? openApp({to}) : location.replace({to})"));
+        for _ in 0..140 {
             thread::sleep(Duration::from_millis(50));
             if there() {
                 return;
@@ -288,6 +328,7 @@ fn main() {
             let arrived = Arc::new(AtomicBool::new(false)); // the app's page has been shown
             let was_shown = arrived.clone();
             let (asked_port, asked_app) = (engine_port.clone(), app.handle().clone());
+            let launch = app_folder().map(|dir| launch_script(&dir)).unwrap_or_default();
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("Nightsung")
                 .inner_size(1280.0, 860.0)
@@ -308,6 +349,7 @@ fn main() {
                 })
                 // the page can tell that it's in this window, and gets to see what's dropped on it
                 .initialization_script("window.NIGHTSUNG_WINDOW = true;")
+                .initialization_script(launch)
                 .disable_drag_drop_handler()
                 .on_new_window(move |url, _features| {
                     if !asked(&asked_app, &url, asked_port.load(Ordering::SeqCst)) {

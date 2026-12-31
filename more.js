@@ -497,6 +497,70 @@
     document.addEventListener("md-sync", draw); draw();
     return box;
   }
+  // ==== What plays when the app opens (launch.js) =============================================
+  /** Sixteen of your covers in one picture: the window program shows them while the app itself is still starting. */
+  async function launchCovers() {
+    const seen = new Set(), all = lib.songs().filter(s => s.flags & 1 && s.album && !seen.has(s.album) && seen.add(s.album));
+    if (all.length < 4) return "";
+    for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; }
+    const c = el("canvas"), g = c.getContext("2d"), S = 256, got = []; c.width = c.height = S * 4;
+    for (let i = 0; i < all.length && i < 40 && got.length < 16; i++) {
+      const img = new Image(); img.src = "/api/song/art?t=" + encodeURIComponent(MD.ART) + "&file=" + encodeURIComponent(all[i].file);
+      try { await img.decode(); if (img.naturalWidth) got.push(img); } catch (e) { /* that one has none after all */ }
+    }
+    if (got.length < 4) return "";
+    for (let i = 0; i < 16; i++) { const p = got[i % got.length], k = Math.min(p.naturalWidth, p.naturalHeight); g.drawImage(p, (p.naturalWidth - k) / 2, (p.naturalHeight - k) / 2, k, k, i % 4 * S, (i >> 2) * S, S, S); }
+    return c.toDataURL("image/jpeg", .82);
+  }
+  let coversNow = null;
+  const freshCovers = () => coversNow = coversNow || launchCovers().then(url => { if (url) { MD.keep("launch-covers", Date.now()); go("launch/covers", { jpg: url.split(",")[1] }); } return url; }).catch(() => "");
+  if (!window.ON_PHONE) setTimeout(() => {             // other ones every week, when the app has nothing else to do
+    if (["covers", "surprise"].includes(options().launch) && Date.now() - MD.kept("launch-covers", 0) > 6048e5 && lib.songs().length) freshCovers();
+  }, 45000);
+  /** The animations to choose from: cards that show each one, small. One drawing board makes all of the pictures. */
+  function launches() {
+    const L = window.Launch, box = el("div", "sync-cards launch-cards"), all = [], calm = matchMedia("(prefers-reduced-motion: reduce)");
+    box.setAttribute("role", "radiogroup"); box.setAttribute("aria-label", "What plays when the app opens");
+    if (!L) return box;
+    let board = null, frame = 0, t0 = 0, turn = 0, shown = false, art = MD.kept("launch-covers", 0) ? "launch_covers.jpg?t=" + encodeURIComponent(MD.ART) : "";
+    const mine = () => freshCovers().then(url => { if (url && url !== art) { art = url; if (board) { board.done(); board = null; } t0 = 0; } });
+    const watch = async id => { if (id === "covers" || id === "surprise") await mine(); const p = L.play({ style: L.choose(id), art, open: true }); p.finish(); };
+    L.STYLES.forEach(s => {
+      const wrap = el("div", "launch-card"), b = el("button", "sync-card"), pic = el("canvas"); b.type = "button"; b.setAttribute("role", "radio"); pic.width = 320; pic.height = 180; pic.setAttribute("aria-hidden", "true");
+      b.append(pic, el("b", "", s.name), el("span", "grey", s.about)); wrap.append(b);
+      b.addEventListener("click", () => { if (options().launch !== s.id) choose({ changes: { launch: s.id } }); if (s.id === "covers" || s.id === "surprise") mine(); });
+      if (s.id !== "off") { const see = el("button", "launch-see"); see.type = "button"; see.title = "Watch " + s.name; see.setAttribute("aria-label", "Watch " + s.name); see.append(icon("play")); see.addEventListener("click", () => watch(s.id)); wrap.append(see); }
+      box.append(wrap); all.push({ id: s.id, b, g: pic.getContext("2d"), drawn: false });
+    });
+    box.addEventListener("keydown", ev => {
+      const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[ev.key], i = all.findIndex(x => x.b === document.activeElement);
+      if (!by || i < 0) return;
+      ev.preventDefault(); ev.stopPropagation();
+      const to = all[(i + by + all.length) % all.length].b; to.focus(); to.click();
+    });
+    const words = (g, text) => { g.fillStyle = "#0a0a0c"; g.fillRect(0, 0, 320, 180); g.fillStyle = "#77757f"; g.font = "600 17px " + getComputedStyle(body).fontFamily; g.textAlign = "center"; g.fillText(text, 160, 96); };
+    const logo = new Image(); logo.src = "icon.svg"; logo.onload = () => { all.forEach(x => { x.drawn = false; }); wake(); };
+    const one = (x, t) => {
+      if (x.id === "off") { if (!x.drawn) words(x.g, "No animation"); x.drawn = true; return; }
+      if (x.id === "simple" || !board) { x.g.fillStyle = "#060607"; x.g.fillRect(0, 0, 320, 180); x.g.globalAlpha = x.id === "simple" && !calm.matches ? Math.min(1, Math.max(.25, Math.sin(t * .9) + .75)) : 1; if (logo.naturalWidth) x.g.drawImage(logo, 110, 40, 100, 100); x.g.globalAlpha = 1; return; }
+      const s = x.id === "surprise" ? L.DEEP[Math.floor(t / 2.2) % L.DEEP.length] : x.id, own = x.id === "surprise" ? 2.4 + t % 2.2 : calm.matches ? 3 : 2.4 + t;
+      board.draw(s, own, 1, 0); x.g.drawImage(board.canvas, 0, 0, 320, 180);
+    };
+    const draw = now => {
+      frame = 0;
+      if (!shown || document.hidden || !box.isConnected) return;
+      if (!t0) { t0 = now; const c = el("canvas"); c.width = 320; c.height = 180; try { board = L.painter(c, art); } catch (e) { board = null; } }
+      const t = (now - t0) / 1000, first = all.some(x => !x.drawn);
+      try { (first ? all : [0, 1, 2].map(k => all[(turn + k) % all.length])).forEach(x => { one(x, t); x.drawn = true; }); } catch (e) { board = null; }       // three at a time is enough, and easy on the PC
+      turn += 3;
+      if (!calm.matches) frame = requestAnimationFrame(draw);
+    };
+    function wake() { if (!frame && shown) frame = requestAnimationFrame(draw); }
+    new IntersectionObserver(([e]) => { shown = e.isIntersecting; if (shown) wake(); else if (board && !box.offsetWidth) { board.done(); board = null; t0 = 0; } }).observe(box);
+    document.addEventListener("visibilitychange", wake);
+    MD.choiceDraws.push(o => all.forEach(x => { const on = o.launch === x.id; x.b.setAttribute("aria-checked", on); x.b.tabIndex = on ? 0 : -1; }));
+    return box;
+  }
   /** A time with a button on each side of it. step(-1 or 1) changes it. */
   function stepper(less, more_, step) {
     const box = el("div", "sync-step"), val = el("output", "", ""), a = btn(less, () => step(-1)), b = btn(more_, () => step(1));
@@ -1273,8 +1337,11 @@
     const words = part("Words", keepUp, lookRow, lateRow, MD.switchRow("auto_words", "Find the words when a song plays", "They're saved with the song for good."), syncRow, MD.switchRow("auto_exact", "Time every word", "Once lyric sync is set up. The app listens to a song when you open its lyrics, and from then on each word lights up when it's really sung. Takes about 20 seconds, once for each song."),
       MD.switchRow("auto_sync", "Sync words to the singing by itself", "For songs whose words don't light up yet. Takes a few minutes each, in the background."));
     const acts = mySwitch("Show changes as they happen", "Songs fly to their new folders and names type themselves in, under Organize.", () => MD.kept("acts", "1") === "1", on => MD.keep("acts", on ? "1" : "0"));
+    const launchRow = el("div", "set sync-set"), launchWords = el("span", "grow");
+    launchWords.append(el("b", "", "What plays when it opens"), el("span", "grey", "It takes about three seconds. Click it or press a key to skip it. Off opens the app quickest."));
+    launchRow.append(launchWords, launches());
     const app = part("Opening the app", MD.buttonRow("An icon on your desktop", "Double-click it to open Nightsung, with no browser needed.", "Add icon", ev => { const b = ev.currentTarget; wait(b, "Adding…", () => go("shortcut", {})).then(r => toast(r.message)); }));
-    const anim = part("Animations", acts);
+    const anim = part("Animations", acts), launchPart = part("Launch animation", launchRow);
     const tempoPart = part("Tempo", MD.switchRow("auto_tempo", "Work out each song's tempo", "For the Tempo column under Songs. It listens to a bit of each song while the app is otherwise quiet. Nothing is written into your music files."));
     const upd = MD.buttonRow("Version", "", "Check for updates", ev => {
       const u = (more() || {}).update || {}, b = ev.currentTarget;
@@ -1282,7 +1349,7 @@
       else go("update/check", {}).then(r => r && r.message && toast(r.message));
     });
     const updates = part("Updates", upd, MD.switchRow("auto_update", "Update by itself", "New versions download in the background and go in the next time you close Nightsung. Your music, settings and playlists are never touched."));
-    rows.prepend(pcOnly(app), pcOnly(updates)); rows.append(aiPart, words, pcOnly(tempoPart), anim);
+    rows.prepend(pcOnly(app), pcOnly(launchPart), pcOnly(updates)); rows.append(aiPart, words, pcOnly(tempoPart), anim);
     MD.choiceDraws.push(() => {
       const u = more() ? more().update : null, b = upd.querySelector("button");
       if (!u) return;

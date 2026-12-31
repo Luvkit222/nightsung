@@ -11,7 +11,21 @@
   if (THEME_CHOICE !== "light" && THEME_CHOICE !== "dark") THEME_CHOICE = "";
   // Dark first: until a choice is saved, the app opens dark like a music player.
   document.documentElement.dataset.theme = THEME_CHOICE || "dark";
+  // The launch animation (launch.js). The window program has played the first part when it says so in the address: then this page
+  // only opens out of the black. In a normal browser all of it plays, once for each tab. Not again when the page is loaded again.
+  var LAUNCH = "__MD_LAUNCH__", LAUNCH_NOW = null;
+  (function () {
+    var played = /^#launch=([a-z]+)$/.exec(location.hash), before = "";
+    try { before = sessionStorage.getItem("launched"); sessionStorage.setItem("launched", "1"); } catch (e) { before = "1"; }
+    if (played) history.replaceState(history.state, "", location.pathname + location.search);
+    if (played) LAUNCH_NOW = { style: played[1], from: "black" };
+    else if (LAUNCH && LAUNCH !== "off" && LAUNCH.charAt(0) !== "_" && !before) LAUNCH_NOW = { style: LAUNCH, from: "start" };
+    if (!LAUNCH_NOW) return;
+    var root = document.documentElement; root.classList.add("launching");
+    setTimeout(function () { root.classList.remove("launching"); }, 8000);          // whatever happens, the app shows
+  })();
 </script>
+<style>.launching { background: #050506; } .launching body { visibility: hidden; }</style>
 <link rel="stylesheet" media="print" onload="this.media='all'" referrerpolicy="no-referrer"
       href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
 <style>
@@ -378,6 +392,14 @@
 <link rel="stylesheet" href="casting.css">
 </head>
 <body data-page="download" data-part="match" class="nomore notnew notlatest notassist nothome">
+<script src="launch.js"></script>
+<script>
+  if (LAUNCH_NOW && window.Launch) {
+    LAUNCH_NOW.style = Launch.choose(LAUNCH_NOW.style); LAUNCH_NOW.open = true; if (LAUNCH_NOW.style === "covers") LAUNCH_NOW.art = "launch_covers.jpg?t=__MD_ART__";
+    if (LAUNCH_NOW.style !== "off") LAUNCH_NOW.play = Launch.play(LAUNCH_NOW);
+  }
+  document.documentElement.classList.remove("launching");
+</script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <symbol id="i-note" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></symbol>
@@ -2080,5 +2102,11 @@
 <script src="support.js"></script>
 <script src="trail.js"></script>
 <script>window.MD.render();</script>
+<script>
+  if (LAUNCH_NOW && LAUNCH_NOW.play) {            // the app opens once it's all there; it never waits long for that
+    var launched = function () { requestAnimationFrame(function () { requestAnimationFrame(function () { LAUNCH_NOW.play.finish(); }); }); };
+    if (document.readyState === "complete") launched(); else { addEventListener("load", launched, { once: true }); setTimeout(launched, 1500); }
+  }
+</script>
 </body>
 </html>

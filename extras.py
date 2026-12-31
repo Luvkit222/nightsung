@@ -1667,6 +1667,21 @@ class Extras(latest.Latest, newest.Newest):
             raise Plain(str(exc))
         return {}
 
+    # ---- sixteen of your covers in one picture, for the launch animation ---------------------------------------------------------
+    def do_launch_covers(self, data):
+        import base64
+        try:
+            raw = base64.b64decode(str(data.get("jpg") or ""), validate=True)
+        except ValueError:
+            raw = b""
+        if not (raw.startswith(b"\xff\xd8\xff") and raw.endswith(b"\xff\xd9") and len(raw) < 1_500_000):
+            raise Plain("That isn't a picture the app can use.")
+        here = Path(__file__).resolve().parent
+        new = here / "launch_covers.tmp"
+        new.write_bytes(raw)
+        os.replace(new, here / "launch_covers.jpg")
+        return {}
+
     # ---- an icon on the desktop ------------------------------------------------------------------------------------------------
     def do_shortcut(self, data):
         import subprocess

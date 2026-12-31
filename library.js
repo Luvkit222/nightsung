@@ -337,14 +337,15 @@
   // Only the songs you can see are on the page, so thousands of them stay quick.
   const showPics = where => where.querySelectorAll("img[data-src]").forEach(p => { p.src = p.dataset.src; p.removeAttribute("data-src"); });
   let items = new Map(), drawing = 0, picTimer = 0, rowSig = "";
+  /** How tall a list or an artist's page can be: from where it starts, down to the player or the end of the window. */
+  const roomFor = e => Math.max(320, innerHeight - e.getBoundingClientRect().top - scrollY - (window.ON_PHONE ? parseFloat(getComputedStyle(body).paddingBottom) + 14 : body.classList.contains("playing") ? (innerWidth <= 860 ? 220 : 110) : 14));
   function drawItems(fresh) {
     const sig = look + "|" + colsShown().join();     // the window got narrower or wider: other columns fit
     if (sig !== rowSig) { rowSig = sig; fresh = true; if (!$("libHead").hidden) drawHead(); }
     if (fresh) { items.forEach(e => e.remove()); items = new Map(); }
     if (body.dataset.page !== "library" || box.hidden && !shown.length) return;
     box.hidden = !shown.length;
-    const top = box.getBoundingClientRect().top + scrollY;
-    const tall = Math.max(320, innerHeight - top - (window.ON_PHONE ? parseFloat(getComputedStyle(body).paddingBottom) + 14 : body.classList.contains("playing") ? (innerWidth <= 860 ? 220 : 110) : 14));
+    const tall = roomFor(box);
     if (box.style.height !== tall + "px") box.style.height = tall + "px";
     box.className = "lib-box as-" + look + " of-" + (inside ? "songs" : group);
     const wide = space.clientWidth, cols = look === "grid" ? Math.max(2, Math.floor((wide + 4) / (size + 4))) : 1;
@@ -543,9 +544,7 @@
   };
 
   function artistHeight() {
-    const top = artistBox.getBoundingClientRect().top + scrollY;
-    const tall = Math.max(320, innerHeight - top - (window.ON_PHONE ? parseFloat(getComputedStyle(body).paddingBottom) + 14 : body.classList.contains("playing") ? (innerWidth <= 860 ? 220 : 110) : 14));
-    artistBox.style.height = tall + "px";
+    if (body.dataset.page === "library" && artistOf && !inside && !artistBox.hidden) artistBox.style.height = roomFor(artistBox) + "px";
   }
   const smallBtn = (cls, name, words, run) => { const b = el("button", "btn" + (cls ? " " + cls : "")); b.type = "button"; if (name) b.appendChild(icon(name)); b.append(words); b.addEventListener("click", run); return b; };
 
@@ -824,7 +823,13 @@
   function getReleases(ids) {
     post("/api/catalog/download", { ids }).then(r => toast(r.ok ? r.message || "They're on your download list." : r.message)).catch(lost);
   }
-  addEventListener("resize", () => { if (artistOf && !inside && !artistBox.hidden) artistHeight(); });
+  addEventListener("resize", artistHeight);
+  // Something above it or the player came, went or grew: an album's heading that's on its way out, say. Then there's another height for it.
+  const again = () => { artistHeight(); redraw(); };
+  const around = new ResizeObserver(again);
+  [...page.children].forEach(e => { if (e !== artistBox && e !== box) around.observe(e); });
+  around.observe($("player"));
+  document.addEventListener("md-page", again);
 
   // ---- The right-click menu ------------------------------------------------------------
   // index.html keeps what each thing's menu holds (MD.right); anything without one gets the page's own.

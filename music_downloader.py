@@ -95,7 +95,7 @@ VIDEO_MARK = "@@VIDEO@@"       # ...and videos.py
 VIDEOS_WAIT = "Music videos have to wait until YouTube is back. Click Try again then."
 FINDER_FILE = APP_DIR / "songfinder.py"        # looks up a song's words
 FIND_MARK = "@@FIND@@"
-PAGE_PARTS = {"/insync.js": "text/javascript", "/library.js": "text/javascript", "/library.css": "text/css", "/more.js": "text/javascript", "/more.css": "text/css",
+PAGE_PARTS = {"/launch.js": "text/javascript", "/insync.js": "text/javascript", "/library.js": "text/javascript", "/library.css": "text/css", "/more.js": "text/javascript", "/more.css": "text/css",
               "/newer.js": "text/javascript", "/latest.js": "text/javascript", "/latest.css": "text/css",
               "/assist.js": "text/javascript", "/assist.css": "text/css",
               "/phone.js": "text/javascript", "/phone.css": "text/css",
@@ -155,6 +155,7 @@ OPTIONS = {
     "offer_links": (True, None),                            # a link you copied is offered when you open the app
     "tell_ready": (True, None),                             # a Windows message when a download is done
     "cover_colours": (True, None),                          # the page takes on the colours of the cover that's playing
+    "launch": ("hole", ("hole", "record", "covers", "city", "stars", "rings", "surprise", "simple", "off")),   # what plays while the app starts (launch.js)
     "stay_open": (False, None),                             # keep going when its window is closed
     "auto_tempo": (True, None),                             # work out each song's tempo, in the background (tempo.py)
     "auto_update": (True, None),                            # get new versions by itself (updater.py)
@@ -2297,6 +2298,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def _token(self):
         return APP.token
 
+    def _launch(self):
+        return APP.option("launch")
+
     def _dress(self, html):
         return html
 
@@ -2340,7 +2344,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if path in ("/", "/index.html"):
             theme = APP.settings.get("theme")
             html = (PAGE_FILE.read_text(encoding="utf-8").replace("__MD_TOKEN__", self._token())
-                    .replace("__MD_ART__", self._art()).replace("__MD_THEME__", theme if theme in THEMES else ""))
+                    .replace("__MD_ART__", self._art()).replace("__MD_THEME__", theme if theme in THEMES else "").replace("__MD_LAUNCH__", self._launch()))
             body = self._dress(html).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -2357,6 +2361,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
         elif path in PAGE_PARTS:
             try:
                 self._send_bytes((APP_DIR / path[1:]).read_bytes(), PAGE_PARTS[path] + "; charset=utf-8", "no-store")
+            except OSError:
+                self.send_error(404)
+        elif path == "/launch_covers.jpg":               # your own covers, for the animation with the tunnel
+            if not self._is_art((urllib.parse.parse_qs(self.path.partition("?")[2]).get("t") or [""])[0]):
+                self.send_error(403)
+                return
+            try:
+                self._send_bytes((APP_DIR / "launch_covers.jpg").read_bytes(), "image/jpeg", "no-store")
             except OSError:
                 self.send_error(404)
         elif path in ("/api/song/file", "/api/song/art"):

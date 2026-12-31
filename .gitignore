@@ -5,6 +5,7 @@
 *.log
 *.img
 found_covers/
+launch_covers.jpg
 soundcloud_got.txt
 .running.json
 *.tmp
