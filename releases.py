@@ -38,6 +38,7 @@ class Releases:
         self.seen = int(kept.get("seen") or 0)           # when you last looked at the list
         self.status, self.step, self.error, self.run, self.at, self.total = "idle", "", "", 0, 0, 0
         self.skip = lambda artist: False                 # an artist whose new music you don't want
+        self.only = ""                                   # the one artist that's being checked
         self.stopping, self.tired, self.news = False, 0, {"n": 0, "words": ""}
 
     def save(self):
@@ -54,7 +55,7 @@ class Releases:
     def snapshot(self):
         rows = self._rows()
         with self.lock:
-            return {"status": self.status, "step": self.step, "error": self.error, "run": self.run, "at": self.at, "total": self.total,
+            return {"status": self.status, "step": self.step, "only": self.only, "error": self.error, "run": self.run, "at": self.at, "total": self.total,
                     "count": len(rows), "fresh": sum(1 for r in rows if r["found"] > self.seen), "songs": sum(len(r["missing"]) for r in rows),
                     "checked": len(self.artists), "last": max((int(a.get("at") or 0) for a in self.artists.values()), default=0),
                     "news": dict(self.news)}
@@ -66,6 +67,13 @@ class Releases:
                for r in self._rows() if all(w in organizer.plain(r["artist"] + " " + r["name"]).casefold() for w in words)]
         out.sort(key=lambda r: (r["date"], r["artist"].casefold()), reverse=True)
         return {"rows": out[:1000], "total": len(out)}
+
+    def of(self, artist):
+        """One artist, for their page: when they were last checked, whether Spotify knows them, and what's new that you don't have."""
+        kept, plain = self.artists.get(artist) or {}, organizer.plain(artist).casefold()
+        rows = [{"id": r["id"], "name": r["name"], "kind": r["kind"], "date": r["date"], "total": len(r["songs"]), "missing": [s["title"] for s in r["missing"]],
+                 "cover": r.get("cover") or ""} for r in self._rows() if organizer.plain(r["artist"]).casefold() == plain]
+        return {"at": int(kept.get("at") or 0), "known": bool(kept.get("id")), "days": RECENT, "rows": sorted(rows, key=lambda r: r["date"], reverse=True)}
 
     def wanted(self, ids):
         songs = [dict(s, **{"in": r["name"]}) for r in self._rows() if ids is None or r["id"] in ids for s in r["missing"]]
@@ -102,22 +110,27 @@ class Releases:
                 out.append({"name": a["name"], "id": kept.get("id") or ""})
         return out
 
-    def start(self, everyone=True):
+    def start(self, everyone=True, only=""):
+        """Check everyone, whoever is due, or `only` one artist."""
         with self.lock:
             if self.status == "running":
-                return False, "It's already checking."
+                return False, "It's already checking %s." % (self.only or "all your artists") + ("" if self.only else " Stop that first, under Organize > New releases, or wait until it's done.")
+            self.only = only
             self.status, self.step, self.error, self.stopping, self.at, self.total = "running", "Looking through your music…", "", False, 0, 0
         self.changed()
-        threading.Thread(target=self._go, args=(everyone,), daemon=True).start()
+        threading.Thread(target=self._go, args=(everyone, only), daemon=True).start()
         return True, ""
 
-    def _go(self, everyone):
+    def _go(self, everyone, only=""):
         error = ""
         try:
-            songs = self.book.songs or (self.book.read() if everyone else []) or []
-            todo = self.due(songs, everyone)
+            if only:
+                todo = [{"name": only, "id": (self.artists.get(only) or {}).get("id") or ""}]
+            else:
+                songs = self.book.songs or (self.book.read() if everyone else []) or []
+                todo = self.due(songs, everyone)
             with self.lock:
-                self.total, self.step = len(todo), "Asking Spotify…"
+                self.total, self.step = len(todo), "Asking Spotify about %s…" % only if only else "Asking Spotify…"
             before, heard, stuck = {r["id"] for r in self._rows()}, [0], 0
             while todo and not self.stopping and stuck < 2:
                 if not everyone and not self.quiet():
@@ -128,12 +141,14 @@ class Releases:
                 stuck = 0 if n else stuck + 1
                 todo = todo[max(n, 1):]
                 self.save()
-            if stuck:                                      # don't keep asking a website that doesn't answer
+            if stuck and not only:                         # don't keep asking a website that doesn't answer
                 self.tired = time.time() + 3600
             if stuck and not heard[0] and not self.stopping:
                 error = "Spotify couldn't be reached. Check your internet connection, then try again."
+            if only and not stuck and not self.stopping and only not in self.artists:
+                error = "Spotify didn't answer about %s. Try again in a minute." % only
             new = [r for r in self._rows() if r["id"] not in before]
-            if new:
+            if new and not only:
                 who = list(dict.fromkeys(r["artist"] for r in new))
                 with self.lock:
                     self.news = {"n": self.news["n"] + 1, "words": "New from %s: %s" % (new[0]["artist"], new[0]["name"]) if len(new) == 1 else
@@ -150,6 +165,7 @@ class Releases:
                 self.gone = {k: v for k, v in self.gone.items() if v > old}
                 self.status, self.step, self.error = "idle", "", error if everyone else ""
                 self.run += 1
+                self.only = ""
             self.save()
             self.changed()
 

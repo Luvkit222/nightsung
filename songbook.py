@@ -222,7 +222,7 @@ class Songbook:
         named = library_sorter.NUMBERED_RE.sub(r"\2", stem)
         review = parts[0].strip().casefold() == REVIEW
         mixed = review or library_sorter.is_video_home(parts[0])      # its folder doesn't say who made it
-        artist = artists[0] if artists else (parts[0] if len(parts) > 1 and not mixed else "")
+        artist = organizer.with_commas(artists[0]) if artists else (parts[0] if len(parts) > 1 and not mixed else "")
         home = owner or ("" if mixed or len(parts) < 2 else parts[0]) or artist
         return {"file": s["file"], "title": title or named, "artist": artist, "home": home, "album": album, "track": track,
                 "seconds": seconds or 0, "genre": genre, "art": bool(art), "year": year, "spotify": spotify,

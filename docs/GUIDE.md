@@ -16,8 +16,8 @@ The app remembers your songs and their covers, so when you start it again they s
 
 There are two downloads on the [Releases page](https://github.com/Luvkit222/nightsung/releases). Both hold the same app.
 
-- **The setup** (`Nightsung-Setup-1.4.0.exe`): double-click it, pick the folder you want, tick **Put a shortcut on the desktop** if you want one, and click **Install**. To remove the app, use **Settings > Apps** in Windows. Your music, settings and playlists stay.
-- **The zip** (`Nightsung-1.4.0.zip`): nothing is installed. Unpack all of it into a folder of your own and double-click **Nightsung** in there. To remove it, delete the folder.
+- **The setup** (`Nightsung-Setup-1.5.0.exe`): double-click it, pick the folder you want, tick **Put a shortcut on the desktop** if you want one, and click **Install**. To remove the app, use **Settings > Apps** in Windows. Your music, settings and playlists stay.
+- **The zip** (`Nightsung-1.5.0.zip`): nothing is installed. Unpack all of it into a folder of your own and double-click **Nightsung** in there. To remove it, delete the folder.
 
 It needs Python 3.11 or newer; if that's missing, the setup tells you how to get it from the Microsoft Store.
 
@@ -29,7 +29,9 @@ You can run a newer setup over an older one. It closes Nightsung first, and your
 
 ## Updates
 
-In **Settings > Updates**, click **Check for updates**. If there's a newer version, the button turns into **Update now**: the app closes, puts the new version in and opens again. With **Update by itself** on, new versions download quietly and go in the next time you close the app. It's on to start with; switch it off there if you'd rather decide each time. Your music, settings, playlists and likes are never touched.
+**Settings > About** shows which version you have and what's new in each one. Click **Check for updates**. If there's a newer version, the button turns into **Update now**: the app closes, puts the new version in and opens again. With **Update by itself** on, new versions download quietly and go in the next time you close the app. Switch it off if you'd rather choose when. Your music, settings, playlists and likes stay.
+
+**Going back.** Under **What's new**, click **Go back to this** next to an older version. Updating by itself is then switched off, so the app stays there until you update again. Your settings, playlists and likes are copied first, to `%APPDATA%\Nightsung\Before going back`.
 
 New versions come from this project's page on GitHub. A copy with a `.git` folder in it, like the one you get when you clone the code, never updates itself.
 
@@ -75,6 +77,8 @@ A SoundCloud link in the **Get music** box gets songs straight from SoundCloud, 
 3. Click **Download**. Each song goes into your library, sorted like every other song, as soon as it's finished. **Stop** keeps the songs that are already done.
 
 **Best quality** gets the artist's own file when they allow downloads; otherwise it's SoundCloud's usual stream. With it on, **Keep lossless originals lossless** saves WAV or AIFF originals as FLAC. **Skip songs I already got from SoundCloud** remembers what came before, so a playlist or a profile can be topped up later with only the new songs. That list (`soundcloud_got.txt`) is kept with the app's other notes, not in your music folder.
+
+Click **Watch them land** to see the songs in the Live sort, with their covers: a song, a playlist, or a profile's uploads, likes and reposts. A long list comes in waves. Songs that can't be downloaded say why.
 
 If scdl isn't on this PC yet, the app offers to add it. It's added once, in about a minute. Settings > Downloads shows it under **Download engine**, next to spotDL, with an **Update** button. Private songs, songs SoundCloud plays in full only for people who pay, and songs SoundCloud keeps locked can't be downloaded. The app says so.
 
@@ -256,7 +260,7 @@ Click **Health** to see how your library is doing, with a button to fix each thi
 
 - **Progress over time**: your score and number of songs, day by day, with the songs added each week and what's been tidied.
 - **Duplicates**: songs you have more than once. **Scan for duplicates** looks through your library again. Choose which copy stays, or a rule for all of them. **Recycle all extra copies** does every song at once (tick **Doubtful ones too** to include the uncertain ones), and **Recycle the other one** does one song; both show what would go first. **Preview** shows what would go before anything does, **Try it on one song** does just one, **Compare** puts the copies side by side, and the extras can be set aside in a folder instead of going to the Recycle Bin.
-- **New releases** (under Organize): what your artists put out lately that you don't have.
+- **New releases** (under Organize): what your artists put out lately that you don't have. That checks everyone. For one artist, open their page and click **Check for new releases**, or right-click them. To keep the app from checking everyone by itself, switch off **Tell me about new music**.
 - **Folder check-up**: goes through your folders, Quarantine too, for anything that isn't music, or that you already have.
 - **Smart sort**: **Title check** makes sure every title is a real song, with the music websites and the AI helper, and lists broken files; songs it can't confirm go in **To review**, where **Look it up** shows what the web has and lets you pick. It also works out messy names, finds covers and words, and fills in YouTube mixes (the YouTuber as the artist, and the day the video came out). It only suggests.
 - **Unreleased**: finds songs an artist never put out. They get "(Unreleased)" in their name. **Has anything come out?** takes it off again once they're out.
@@ -295,6 +299,7 @@ While something downloads, **Live sort**, on the **Activity** page, shows where 
 
 - **Tornado**: the covers spin until their songs are done, and then drop into their folders.
 - **Black hole**: they circle it, and fall in.
+- **Portal**: they go into one ring of light and come out of the other, over their folder. The rings take the colour of each cover.
 - **Simple**: three plain lists, **Found**, **Folders** and **Failed**.
 
 Click **Watch a demo** to see it with made-up songs, or switch it off. If Windows is set to show less movement, it starts with **Simple**.

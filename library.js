@@ -68,6 +68,7 @@
         s.bpm = tempos[s.file] || 0; s.key = s.file in keys ? keys[s.file] : -1;
         return s;
       });
+      whoKnown = new Set([...WHOLE, ...songs.map(s => plain(s.who))]);
       byFile = new Map(songs.map(s => [s.file, s]));
       list = list.map(s => byFile.get(s.file) || s);
       if (now) {
@@ -411,8 +412,8 @@
     const words = el("div", "words"), text = el("div", "t");
     const linkBy = d => {                        // the artist's name opens their page
       if (set || !s.who) return d;
-      d.classList.add("link"); d.title = "Go to " + s.who; d.dataset.opens = "";
-      d.addEventListener("click", ev => { if (chosen.size || ev.ctrlKey || ev.metaKey || ev.shiftKey) return; ev.stopPropagation(); openArtist(s.who); });
+      d.classList.add("link"); putNames(d, by); if (!d.childElementCount) d.title = "Go to " + s.who; d.dataset.opens = "";
+      d.addEventListener("click", ev => { if (chosen.size || ev.ctrlKey || ev.metaKey || ev.shiftKey) return; ev.stopPropagation(); openArtist(whoAt(ev, s)); });
       return d;
     };
     text.append(el("div", "name", name), linkBy(el("div", "by", by)));
@@ -508,9 +509,32 @@
   const SECTION_NAMES = { Albums: "Albums", EPs: "EPs", Singles: "Singles and songs", "": "Other songs" };
   const ONE_KIND = { Albums: "Album", EPs: "EP", Singles: "Single" };
   const splitNames = a => plain(a || "").split(/\s*(?:,|&|\/|;|\bfeat\.?|\bft\.?|\bfeaturing\b|\bwith\b|\bx\b)\s*/).map(t => t.trim()).filter(Boolean);
+  const WHOLE = new Set(["tyler, the creator", "car, the garden", "earth, wind & fire", "crosby, stills & nash", "crosby, stills, nash & young", "emerson, lake & palmer", "blood, sweat & tears", "now, now", "hello, i'm sorry"]);
+  let whoKnown = WHOLE;
+  /** The artists in "A, B feat. C", with what's between them: [[name, before]]. A name with a comma of its own stays whole. */
+  function namesIn(text) {
+    const bits = String(text || "").split(/(, | feat\.? | ft\.? | featuring )/i), out = [];
+    for (let i = 0; i < bits.length; i += 2) {
+      let name = bits[i], end = i;
+      for (let j = i + 2, longer = name; j < bits.length && j <= i + 6 && bits[j - 1] === ", "; j += 2) { longer += ", " + bits[j]; if (whoKnown.has(plain(longer))) { name = longer; end = j; } }
+      if (name.trim()) out.push([name, i ? bits[i - 1] : ""]);
+      i = end;
+    }
+    return out;
+  }
+  /** Writes the artists of a song in `node`, each one to click on (its data-who). */
+  function putNames(node, text) {
+    if (node.names === text) return node;
+    node.names = text;
+    const all = namesIn(text);
+    if (all.length < 2) node.textContent = text || "";
+    else node.replaceChildren(...all.flatMap(([name, before]) => { const a = el("span", "one-name", name); a.dataset.who = name; a.dataset.opens = ""; a.title = "Go to " + name; return before ? [document.createTextNode(before), a] : [a]; }));
+    return node;
+  }
+  const whoAt = (ev, s) => { const n = ev.target.closest && ev.target.closest("[data-who]"); return n && plain(n.dataset.who) !== plain(s.who) ? n.dataset.who : s.who; };
   const artistSongs = () => artistOf ? songs.filter(s => plain(s.who) === artistOf.key) : [];
   const guestSongs = () => artistOf ? songs.filter(s => plain(s.who) !== artistOf.key &&
-    (splitNames(s.artist).includes(artistOf.key) || splitNames((s.title.match(/[(\[](?:feat|ft|with)\.?\s+([^)\]]*)[)\]]/i) || [])[1]).includes(artistOf.key))) : [];
+    s.hay.includes(artistOf.key) && (splitNames(s.artist).includes(artistOf.key) || namesIn(s.artist).some(n => plain(n[0]) === artistOf.key) || splitNames((s.title.match(/[(\[](?:feat|ft|with)\.?\s+([^)\]]*)[)\]]/i) || [])[1]).includes(artistOf.key))) : [];
 
   function openArtist(name) {
     if (!name) return;
@@ -570,7 +594,9 @@
     r.tabIndex = 0; r.dataset.file = s.file; r.setAttribute("role", "button");
     r.setAttribute("aria-label", "Play " + s.title);
     const n = el("span", "a-n", String(i + 1)), go = el("span", "a-go"); go.appendChild(icon("play"));
-    const t = el("div", "a-t"); t.append(el("div", "name", s.title), el("div", "by", s.artist));
+    const t = el("div", "a-t"); const by_ = putNames(el("div", "by link"), s.artist);
+    by_.addEventListener("click", ev => { const who = whoAt(ev, s); if (!ev.target.dataset.who || artistOf && plain(who) === artistOf.key) return; ev.stopPropagation(); openArtist(who); });
+    t.append(el("div", "name", s.title), by_);
     r.append(n, go, art(s, "a-small"), t, linkAlbum(el("div", "a-al"), s), el("div", "a-x", extraWords || ""), heart(s), el("div", "len", s.seconds ? clock(s.seconds) : ""),
       button("dots", "dots", "More for " + s.title, ev => { ev.stopPropagation(); menu(songItems(s), ev.currentTarget); }));
     const run = () => { if (now && now.file === s.file) toggle(); else start(list, i); };
@@ -644,13 +670,16 @@
     acts.append(
       smallBtn("main", "play", "Play", () => { const l = all(); if (l.length) start(l, 0); }),
       smallBtn("", "shuffle", "Shuffle", () => { const l = all(); if (!l.length) return; shuffle = true; keep("shuffle", "1"); start(l, Math.floor(Math.random() * l.length)); }),
-      smallBtn("", "spark", "Everything they've released", () => { const c = artistBox.querySelector(".a-cat"); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" }); }),
+      smallBtn("", "spark", "Everything they've released", () => { const c = artistBox.querySelector(".a-cat:not(.a-fresh)"); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" }); }),
       button("round-btn", "dots", "More for " + artistOf.name, ev => menu(artistMenu(mine), ev.currentTarget)));
     words.append(el("p", "a-eyebrow", "Artist"), el("h2", "a-name", artistOf.name), el("p", "a-line", mine.length ? line : "None of their own songs are in your library, only ones they're on."), acts);
     hero.append(pic, words);
     if (window.MD.faces) window.MD.faces.dress(hero, pic, artistOf.name);          // your own picture and banner, if you chose them
     window.MD.right(hero, () => artistMenu(mine));
     parts.push(hero);
+
+    // what's new from them, when you ask
+    if (window.MD.artistNews) parts.push(window.MD.artistNews(artistOf.name, section));
 
     // Popular: what you play most, or their newest songs
     if (mine.length) {
@@ -748,6 +777,7 @@
       mine.length && now && { icon: "next", words: "Play them next", run: () => after([...mine].sort(TRACKS)) },
       "-",
       x && free.length && { icon: "pen", words: "Edit details of all " + free.length + "…", run: () => x.details(free) },
+      window.MD.artistNews && { icon: "bell", words: "Check for new releases", run: () => window.MD.artistNews.check(artistOf.name) },
       { icon: "down", words: "Find missing songs in Organize", run: () => window.MD.checkArtist(artistOf.name) },
       window.MD.faces && { icon: "pic", words: "Change their picture or banner…", run: () => window.MD.faces.edit(artistOf.name) },
       x && mine.length && { icon: "lines", words: "Save as a playlist…", run: () => x.saveList(mine, artistOf.name) },
@@ -1017,6 +1047,7 @@
       likeItem(these.map(s => s.file)),
       listItem(these, g.name, back),
       shows("artist") && who && !(artistOf && !inside && plain(who) === artistOf.key) && { icon: "person", words: album ? "Go to " + who : "Open the artist's page", run: () => openArtist(who) },
+      !album && window.MD.artistNews && { icon: "bell", words: "Check for new releases", run: () => { openArtist(who); window.MD.artistNews.check(who); } },
       shows("missing") && { icon: "down", words: "Find missing songs", run: () => window.MD.checkArtist(who || g.by) },
       ...toolsItem(() => [
         shows("edit") && x && free.length && { icon: "pen", words: album ? "Edit this album…" : "Edit details of all " + free.length + "…", run: () => x.details(free, album ? g.name : "") },
@@ -1207,7 +1238,7 @@
     const toAlbum = ev => { if (!now || !now.who || !now.album) return; ev.stopPropagation(); if (size_ === "big") { size_ = film ? "mini" : ""; drawPlayer(); } openAlbum(now); };
     $p.on.addEventListener("click", toAlbum); $p.title.addEventListener("click", toAlbum);
     $p.by.title = "Go to the artist";
-    $p.by.addEventListener("click", ev => { ev.stopPropagation(); if (!now || !now.who) return; if (size_ === "big") { size_ = film ? "mini" : ""; drawPlayer(); } openArtist(now.who); });
+    $p.by.addEventListener("click", ev => { ev.stopPropagation(); if (!now || !now.who) return; if (size_ === "big") { size_ = film ? "mini" : ""; drawPlayer(); } openArtist(whoAt(ev, now)); });
     $p.from = el("span", "", "0:00"); $p.to = el("span", "", "0:00"); $p.seek = el("input", "line");
     $p.seek.type = "range"; $p.seek.min = 0; $p.seek.max = 1000; $p.seek.value = 0; $p.seek.setAttribute("aria-label", "Where in the song");
     seek.append($p.from, $p.seek, $p.to); mid.append(said, seek);
@@ -1292,7 +1323,7 @@
   function drawPlayer() {
     if (!now) return;
     const going = !media.paused && !media.error, l = library();
-    put($p.title, now.title); put($p.by, now.artist); put($p.on, now.album && now.album !== now.title ? now.album : "");
+    put($p.title, now.title); putNames($p.by, now.artist); put($p.on, now.album && now.album !== now.title ? now.album : "");
     const toIt = now.album && now.who ? albumWords(now) : ""; $p.title.classList.toggle("link", !!toIt);
     if ($p.on.title !== toIt) $p.title.title = $p.on.title = toIt;
     swapPic($p.cover, now);
@@ -1330,7 +1361,7 @@
     if ($p.big.title !== big) { $p.big.title = big; $p.big.setAttribute("aria-label", big); $p.big.replaceChildren(icon(size_ === "big" ? "shrink" : "grow")); }
     if (seen && !film) {
       swapPic($p.bigArt, now);
-      put($p.bigTitle, now.title); put($p.bigBy, window.ON_PHONE ? [now.artist, now.album].filter(Boolean).join(" · ") : now.artist);
+      put($p.bigTitle, now.title); window.ON_PHONE ? put($p.bigBy, [now.artist, now.album].filter(Boolean).join(" · ")) : putNames($p.bigBy, now.artist);
       const got = l && l.getting ? l.getting[now.file] : undefined, busy = got !== undefined;
       $p.offer.hidden = !wantVideo;
       $p.offerGet.hidden = busy; $p.offerMeter.hidden = !busy;
@@ -1629,7 +1660,7 @@
   }
   Object.assign(window.MD, {
     menu, closeMenu, fileItems, keep, kept, button, menuParts: { play: MENU_PLAY, tools: MENU_TOOLS },
-    lib: { songs: () => songs, find: f => byFile.get(f), ready: () => run >= 0, load, start, openArtist, openAlbum, albumWords, edit, songItems, wheel, after, toBin, unchoose, getVideo, watchVideo, setMode, MODES, media, address, art, toggle,
+    lib: { songs: () => songs, find: f => byFile.get(f), ready: () => run >= 0, load, start, openArtist, whoAt, openAlbum, albumWords, edit, songItems, wheel, after, toBin, unchoose, getVideo, watchVideo, setMode, MODES, media, address, art, toggle,
       now: () => now, mode: () => mode, big: () => !stage.hidden && size_ === "big", words: () => ({ file: wordsOf, lines: timed, plain: plainWords }), sync: () => ({ timed: timed.length > 0, by: shift, how: own() ? "own" : heardIt, rhythm }), setShift, placed, listen: () => listen(true),
       again: () => { wordsOf = ""; if (now) getWords(); },
       showWords: r => showWords(r),

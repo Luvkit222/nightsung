@@ -96,7 +96,7 @@ VIDEO_MARK = "@@VIDEO@@"       # ...and videos.py
 VIDEOS_WAIT = "Music videos have to wait until YouTube is back. Click Try again then."
 FINDER_FILE = APP_DIR / "songfinder.py"        # looks up a song's words
 FIND_MARK = "@@FIND@@"
-PAGE_PARTS = {"/launch.js": "text/javascript", "/gapless.js": "text/javascript", "/cards.js": "text/javascript", "/studio.js": "text/javascript", "/visual.js": "text/javascript", "/depth.js": "text/javascript", "/studio.css": "text/css", "/copylists.js": "text/javascript", "/covers.js": "text/javascript", "/titlebar.js": "text/javascript", "/welcome.js": "text/javascript", "/dropin.js": "text/javascript", "/dropin.css": "text/css", "/places.js": "text/javascript", "/welcome.css": "text/css", "/covers.css": "text/css", "/insync.js": "text/javascript", "/library.js": "text/javascript", "/library.css": "text/css", "/more.js": "text/javascript", "/more.css": "text/css",
+PAGE_PARTS = {"/launch.js": "text/javascript", "/gapless.js": "text/javascript", "/cards.js": "text/javascript", "/studio.js": "text/javascript", "/visual.js": "text/javascript", "/depth.js": "text/javascript", "/studio.css": "text/css", "/copylists.js": "text/javascript", "/covers.js": "text/javascript", "/titlebar.js": "text/javascript", "/welcome.js": "text/javascript", "/dropin.js": "text/javascript", "/dropin.css": "text/css", "/places.js": "text/javascript", "/fresh.js": "text/javascript", "/about.js": "text/javascript", "/welcome.css": "text/css", "/covers.css": "text/css", "/insync.js": "text/javascript", "/library.js": "text/javascript", "/library.css": "text/css", "/more.js": "text/javascript", "/more.css": "text/css",
               "/newer.js": "text/javascript", "/latest.js": "text/javascript", "/latest.css": "text/css",
               "/assist.js": "text/javascript", "/assist.css": "text/css",
               "/phone.js": "text/javascript", "/phone.css": "text/css",
@@ -754,7 +754,8 @@ class App:
         self.warned_background = False
         self.quitting = False     # Quit was clicked
         self.updating = False     # the setup that's running is an update
-        self.live = None          # the Live sort of the latest download
+        self.live = None          # the Live sort on the screen: the latest download, or two that run at the same time
+        self.landing = None       # the one of the queue
         self.live_version = 0     # bumps when its songs or folders change...
         self.live_moved = 0       # ...and when only a song's progress does
 
@@ -1116,6 +1117,13 @@ class App:
             self.lines.append((self.seq, text))
             self.cond.notify_all()
 
+    def live_also(self, name):
+        """A Live sort for songs that don't come through the queue (SoundCloud)."""
+        live = live_sort.LiveSort("%s%d" % (name, time.time()), self.lock, self.live_changed)
+        with self.lock:
+            self.live = live_sort.shown(self.live, live)
+        return live
+
     def live_changed(self, everything):
         with self.cond:
             if everything:
@@ -1456,8 +1464,8 @@ class App:
                     nxt["status"] = "failed"
                     nxt["message"] = live_sort.explain_crash(exc, folder)
             finally:
-                if self.live:
-                    self.live.finish(nxt["status"] == "cancelled")
+                if self.landing:
+                    self.landing.finish(nxt["status"] == "cancelled")
                 with self.cond:
                     self.current = None
                     self.proc = None
@@ -1497,8 +1505,8 @@ class App:
         folder.mkdir(parents=True, exist_ok=True)
         with self.lock:
             auto_sort = it["sorted"] = self.settings.get("auto_sort", True)
-            live = self.live = live_sort.LiveSort(it["id"], self.lock, self.live_changed,
-                                                  "filed" if auto_sort else "saved")
+            live = self.landing = live_sort.LiveSort(it["id"], self.lock, self.live_changed, "filed" if auto_sort else "saved")
+            self.live = live_sort.shown(self.live, live)
             progress = self.meter or meter.Meter()
         self.live_changed(True)
         library = library_sorter.Library(folder, options=self.library_options()) if auto_sort else None

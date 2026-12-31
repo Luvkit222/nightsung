@@ -2353,6 +2353,115 @@ def _spot(*titles):
     return [{"id": (t + "0" * 22)[:22], "title": t, "artists": ["Ann"], "seconds": 100} for t in titles]
 
 
+@check("SoundCloud in the Live sort: songs come in waves, move, land in their folder or fail, next to a Spotify download")
+def _(root):
+    import scdl_get
+    root, sent = Path(root), []
+    music = root / "Music"
+    music.mkdir()
+    with_app = types.SimpleNamespace(lock=threading.RLock(), changed=lambda: None, live=None, library_options=lambda: {}, _library_gone=lambda: "gone",
+                                     book=types.SimpleNamespace(folder=str(root), library=lambda: str(music), look=lambda again: None))
+    def also(name):
+        live = md.live_sort.LiveSort(name + "1", with_app.lock, lambda everything: sent.append(everything))
+        with_app.live = md.live_sort.shown(with_app.live, live)
+        return live
+    with_app.live_also = also
+    spotify = with_app.live = md.live_sort.LiveSort(7, with_app.lock, lambda everything: None)
+    spotify.found([{"id": "x", "title": "Other", "artist": "Bo"}])
+    seen = []
+    def run(script, args, on_line, started):
+        stage = Path(args[args.index("--path") + 1])
+        tell = lambda **e: on_line("@@SCDL@@" + json.dumps(e))
+        tell(e="list", n=3, had=2)
+        tell(e="songs", songs=[{"id": "1", "title": "Ann - One", "by": "label", "artist": "", "cover": "https://i1.sndcdn.com/a-t300x300.jpg"}, {"id": "2", "title": "Two", "by": "Ann", "artist": "", "cover": ""}])
+        seen.append(with_app.live.snapshot())
+        tell(e="step", id="1", p=.5)
+        seen.append(with_app.live.progress())
+        (stage / "one.mp3").write_bytes(b"1")
+        tell(e="file", id="1", path=str(stage / "one.mp3"))
+        on_line("@@SCDL@@{broken")
+        tell(e="failed", id="2", text="[soundcloud] 2: This video is DRM protected")
+        on_line("ERROR: [soundcloud] 2: This video is DRM protected")
+        return 1
+    more = types.SimpleNamespace(run=run, fill_genre=lambda p: None, downloaded=lambda: None, getting=types.SimpleNamespace(landed=lambda mine, place: mine["landed"].append(place)),
+                                 checkup=types.SimpleNamespace(_place=lambda lib, s, taken: Path("Ann/Singles/One/Ann - One.mp3")))
+    s = scdl_get.Scdl(with_app, more)
+    s._get("https://soundcloud.com/ann", "profile", "uploads", False, True, False)
+    first, now = seen[0], with_app.live.snapshot()
+    expect((first["run"], first["more"], first["had"], [(x["id"], x["title"], x["artist"]) for x in first["songs"]]), (7, 1, 2, [("x", "Other", "Bo"), ("sc1", "One", "Ann, label"), ("sc2", "Two", "Ann")]), "the first wave, beside Spotify's")
+    expect(seen[1], {"sc1": .5}, "how far it is")
+    expect({x["id"]: x["state"] for x in now["songs"]}, {"x": "found", "sc1": "filed", "sc2": "look"}, "what became of them")
+    expect([(f["name"], f["under"], f["new"], f["count"]) for f in now["folders"]], [("One", "Ann, Singles", True, 1)], "its folder")
+    expect(("keeps that music locked" in now["songs"][2]["why"], now["done"], (music / "Ann/Singles/One/Ann - One.mp3").is_file()), (True, False, True), "why, and Spotify's isn't over")
+    spotify.finish()
+    expect((with_app.live.snapshot()["done"], "1 song filed into 1 folder. 1 failed. 2 songs got before." in with_app.live.snapshot()["line"]), (True, True), with_app.live.snapshot()["line"])
+    expect(md.live_sort.shown(with_app.live, spotify) is spotify, True, "the next one starts afresh")
+
+
+@check("Artists: a slash between names becomes a comma, and a slash that belongs to a name stays")
+def _(root):
+    import organizer
+    for was, now in (("Kanye West/Ye", "Kanye West, Ye"), ("AC/DC", "AC/DC"), ("AC/DC/Someone", "AC/DC, Someone"), ("Axwell /\\ Ingrosso/Axwell", "Axwell /\\ Ingrosso, Axwell"),
+                     ("Odetari w/ 6arelyhuman", "Odetari w/ 6arelyhuman"), ("Whirr / Nothing", "Whirr / Nothing"), ("Tyler, The Creator", "Tyler, The Creator"), ("", "")):
+        expect(organizer.with_commas(was), now, was)
+    expect(organizer.artist_keys(["Kanye West, Ye"]) >= organizer.artist_keys(["Kanye West"]), True, "they still count as each of them")
+
+
+@check("New releases of one artist: only that one is asked about, and their page gets only theirs")
+def _(root):
+    import releases
+    asked = []
+    def read(args, on_event):
+        job = json.loads(Path(args[1]).read_text(encoding="utf-8"))
+        asked.extend(a["name"] for a in job["artists"])
+        for a in job["artists"]:
+            on_event({"new": a["name"], "id": "i" + a["name"], "releases": [{"id": "r" + a["name"], "name": "Fresh", "kind": "Singles", "date": releases.day(2), "cover": "c", "songs": [{"title": "New"}]}]})
+    song = lambda who, n: {"home": who, "review": False, "locked": False, "album": "", "title": "T%d" % n, "file": "%s/%d.mp3" % (who, n)}
+    book = types.SimpleNamespace(songs=[song(w, n) for w in ("Ann", "Bo", "Cy") for n in range(4)], read=lambda: [])
+    r = releases.Releases(root, threading.RLock(), lambda: None, book, read, lambda: types.SimpleNamespace(find=lambda s: ""), lambda: {}, lambda: False, lambda: True)
+    done = lambda: [time.sleep(.01) for _ in range(300) if r.status == "running"]
+    r.by_itself()
+    expect((r.status, asked), ("idle", []), "nobody is checked when that's switched off")
+    expect(r.start(only="Bo")[0], True, "started")
+    done()
+    expect((asked, sorted(r.artists)), (["Bo"], ["Bo"]), "who was asked about")
+    expect(([x["name"] for x in r.of("Bo")["rows"]], r.of("Bo")["known"], r.of("Ann")["rows"], r.of("Ann")["at"]), (["Fresh"], True, [], 0), "their page")
+    expect((r.snapshot()["only"], r.news["n"]), ("", 0), "and it's over")
+
+
+@check("Every public version: the list from GitHub, going back to one, and staying there")
+def _(root):
+    import io
+    with update_sandbox(root, "1.4.0") as (updater, app):
+        me = make_updater(updater, now="1.4.0")
+        made = [{"tag_name": t, "name": "N " + t, "body": "- x", "published_at": "2026-12-31T00:00:00Z", "draft": d, "prerelease": False} for t, d in (("v1.3.0", False), ("v1.5.0", False), ("v1.6.0", True), ("v1.0.0", False), ("junk", False), ("v1.4.0", False))]
+        was = updater.urllib.request.urlopen
+        updater.urllib.request.urlopen = lambda *a, **k: io.BytesIO(json.dumps(made).encode())
+        try:
+            expect([v["tag"] for v in me.versions()], ["v1.5.0", "v1.4.0", "v1.3.0"], "no drafts, nothing older than can come back")
+        finally:
+            updater.urllib.request.urlopen = was
+        for tag in ("v1.0.0", "v9.9.9", "v1.4.0", "--upload-pack=x"):
+            try:
+                me.go_to(tag)
+                raise AssertionError("went to " + tag)
+            except updater.Trouble:
+                pass
+        me.app.current, me.app.queue = None, []
+        did = []
+        me.keep = lambda version: did.append(("kept", version))
+        me._fetch = lambda tag: did.append(("fetched", tag))
+        me.app.choose = lambda changes: (did.append(("chose", changes)), (True, ""))[1]
+        me.app.quit = lambda: (did.append(("quit",)), (True, ""))[1]
+        me.go_to("v1.3.0")
+        [time.sleep(.01) for _ in range(300) if ("quit",) not in did]
+        expect((did, me.restart, me.staged), ([("fetched", "v1.3.0"), ("kept", "1.4.0"), ("chose", {"auto_update": False}), ("quit",)], True, "v1.3.0"), "fetched and checked first, your files copied, and it stays there")
+        did.clear()
+        me.go_to("v1.5.0")
+        [time.sleep(.01) for _ in range(300) if ("quit",) not in did]
+        expect(did, [("fetched", "v1.5.0"), ("quit",)], "a newer one: updating by itself stays as it was")
+
+
 @check("More music folders: their songs are found, played, renamed in place and known as yours; nothing goes from one to another; all of it is remembered")
 def _(root):
     import organizer
@@ -3485,7 +3594,7 @@ def make_updater(updater, auto=False, dev=False, now="1.0.0"):
     me.app = types.SimpleNamespace(lock=lock, changed=lambda: None, option=lambda name: auto if name == "auto_update" else None)
     me.lock, me.changed, me.log, me.dev, me.now = lock, (lambda: None), (lambda *a: None), dev, now
     me.status, me.latest, me.told, me.checked, me.staged, me.restart, me.closing = "idle", "", "", 0, "", False, True
-    me._busy = threading.Lock()
+    me._busy, me.public, me.asked, me.keep = threading.Lock(), [], 0, None
     return me
 
 
@@ -3527,8 +3636,8 @@ def _(root):
         copy._newest_tag = lambda: "v1.1.1"
         copy.check()
         expect(copy.told, "Version 1.1.1 is out.", "the line in the copy the app is built from (it never updates itself)")
-        page = (Path(md.__file__).parent / "more.js").read_text(encoding="utf-8")
-        expect(page.count('"You have version " + u.now'), 1, "the only place that says 'You have version'")
+        page = (Path(md.__file__).parent / "about.js").read_text(encoding="utf-8")
+        expect(page.count('"Nightsung " + u.now'), 1, "the only place that says which version you have")
         expect("go in the next time you close Nightsung" in page, True, "the 'Update by itself' help text")
         expect(make_updater(updater, auto=True)._ready_words("v1.1.1"), "Version 1.1.1 is ready. Press Restart to update, or it goes in when you close Nightsung.", "ready, update by itself on")
         expect(make_updater(updater, auto=False)._ready_words("v1.1.1"), "Version 1.1.1 is ready. Press Restart to update.", "ready, update by itself off (nothing goes in at close)")

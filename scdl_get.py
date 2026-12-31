@@ -7,6 +7,7 @@ the app's other notes (not in the music folder), and they're left out next time.
 """
 
 import importlib.util
+import json
 import os
 import re
 import shutil
@@ -23,7 +24,7 @@ import library_sorter
 import organizer
 import tagger
 
-MISSING = "@@SCDL@@missing"
+MISSING, TELLS = "@@SCDL@@missing", "@@SCDL@@{"
 KINDS = {"uploads": "-t", "likes": "-f", "playlists": "-p", "reposts": "-r", "all": "-a"}
 PAGES = {"likes": "likes", "tracks": "uploads", "popular-tracks": "uploads", "reposts": "reposts", "sets": "playlists", "albums": "playlists"}
 NOT_SONGS = (".part", ".ytdl", ".temp", ".tmp", ".jpg", ".jpeg", ".png", ".webp", ".txt", ".json")
@@ -242,7 +243,30 @@ class Scdl:
             args.append("-c")
         state = {"done": set(), "got": [], "failed": [], "skipped": 0, "errors": [], "missing": False, "heard": []}
         library = library_sorter.Library(root, options=self.app.library_options())
-        taken = set()
+        taken, live, who = set(), [], {}
+
+        def on_song(event):
+            """What scdl_run.py says about one song, for the Live sort."""
+            kind, ident = event.get("e"), "sc" + str(event.get("id") or "")
+            if not live and kind in ("list", "songs"):
+                live.append(self.app.live_also("sc"))
+            if not live:
+                return
+            if kind == "list":
+                live[0].coming(int(event.get("n") or 0), int(event.get("had") or 0))
+            elif kind == "songs":
+                found = []
+                for s in event.get("songs") or []:
+                    title, people = cloud.names_of(s)
+                    found.append({"id": "sc" + str(s["id"]), "title": title, "artist": ", ".join(people), "cover": s.get("cover") or ""})
+                live[0].found(found)
+            elif kind == "step":
+                live[0].step(ident, event.get("p") or 0)
+            elif kind == "failed":
+                live[0].failed(ident, problem(event.get("text") or ""))
+            elif kind == "file":
+                who[Path(event.get("path") or "")] = ident
+                sweep()
 
         def sweep():
             for path in sorted(p for p in stage.rglob("*") if p.is_file()):
@@ -251,18 +275,28 @@ class Scdl:
                     continue
                 state["done"].add(path)
                 try:
-                    state["got"].append(self._file(path, root, library, taken))
+                    state["got"].append(self._file(path, root, library, taken, live[0] if live else None, who.get(path)))
                 except organizer._Plain:
                     raise
                 except Exception as exc:
                     traceback.print_exc()
                     state["failed"].append(path.stem)
+                    if live and path in who:
+                        live[0].failed(who[path], str(exc) if isinstance(exc, ValueError) and str(exc) else "It couldn't be filed.")
                     if isinstance(exc, ValueError) and str(exc):
                         state["errors"].append(str(exc))
 
         def on_line(line):
             if line.startswith(MISSING):
                 state["missing"] = True
+                return
+            if line.startswith(TELLS):
+                try:
+                    on_song(json.loads(line[len(TELLS) - 1:]))
+                except organizer._Plain:
+                    raise
+                except Exception:                   # only the picture of it: the download goes on
+                    traceback.print_exc()
                 return
             if line.startswith("[debug]"):
                 return
@@ -302,6 +336,8 @@ class Scdl:
                 sweep()                             # the last song: everything left is finished
         finally:
             shutil.rmtree(stage, ignore_errors=True)
+            if live:
+                live[0].finish(self.stopping)
             if state["got"]:
                 try:
                     self.app.book.look(again=True)
@@ -336,7 +372,7 @@ class Scdl:
             return "Downloading from SoundCloud… (%d of %d)" % (at, total) if total > 1 else "Downloading from SoundCloud…"
         return "Downloading “%s”%s…" % (name, " (%d of %d)" % (at, total) if total > 1 else "")
 
-    def _file(self, path, root, library, taken):
+    def _file(self, path, root, library, taken, live=None, ident=None):
         """Tidy one finished song's details and move it into the library. Where it went, for the person."""
         try:
             had = tagger.read(path)
@@ -356,8 +392,11 @@ class Scdl:
         if not root.is_dir():
             raise organizer._Plain(self.app._library_gone())
         place = root / self.more.checkup._place(library, {"file": path.name, "tags": list(organizer.read_tags(path))}, taken)
+        new = not place.parent.exists()
         library._make_folder(place.parent)
         library._move(path, place)
+        if live and ident:
+            live.landed(ident, place, root, new)
         self.more.getting.landed(self.mine, place)
         parts = [p for p in place.relative_to(root).parent.parts if not p.endswith(library_sorter.AUDIO_LABEL)]
         return " › ".join(dict.fromkeys([parts[0], parts[-1]])) if parts else "your music folder"

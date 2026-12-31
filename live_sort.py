@@ -25,6 +25,7 @@ class LiveSort:
         self._changed = changed       # changed(everything): False when only progress moved
         self.songs, self.folders = {}, {}
         self.done, self.line = False, ""
+        self.expect, self.had = 0, 0      # a long list comes in waves: how many songs in all, and how many were got before
 
     # ---- what happened ----------------------------------------------------
     def found(self, songs):
@@ -68,6 +69,22 @@ class LiveSort:
                     song.update(state="found", p=0, why="")
         self._changed(True)
 
+    def coming(self, more, had=0):
+        """A list with so many more songs. They're told one wave after the other; `had`: got before, so left out."""
+        with self.lock:
+            self.expect += more
+            self.had += had
+        self._changed(True)
+
+    def landed(self, key, place, root, new):
+        """A song from somewhere else than Spotify is in the library, at `place`."""
+        folder = Path(place).parent
+        try:
+            parts = [p for p in folder.relative_to(root).parts if not p.endswith(library_sorter.AUDIO_LABEL)]
+        except ValueError:
+            parts = []
+        self._add_to_folder(key, str(folder), parts[-1] if parts else folder.name, ", ".join(parts[:-1]), new)
+
     def filed(self, key, result, file_name=""):
         """What the sorter did with a song's file. Called after the move, never before."""
         with self.lock:
@@ -102,6 +119,8 @@ class LiveSort:
                 parts.append("%d waiting for your OK" % count("held"))
             if count("owned"):
                 parts.append("%d already in your library" % count("owned"))
+            if self.had:
+                parts.append("%s got before" % library_sorter.songs(self.had))
             if cancelled:
                 parts.append("The rest were cancelled" if parts else "Cancelled")
             self.line = ". ".join(parts) + "." if parts else "Nothing was downloaded."
@@ -144,13 +163,51 @@ class LiveSort:
     # ---- for the screen ------------------------------------------------------
     def snapshot(self):
         with self.lock:
-            return {"run": self.run, "done": self.done, "line": self.line,
+            return {"run": self.run, "done": self.done, "line": self.line, "had": self.had,
+                    "more": 0 if self.done else max(0, self.expect - len(self.songs)),
                     "songs": [dict(s) for s in self.songs.values()],
                     "folders": [dict(f) for f in self.folders.values()]}
 
     def progress(self):
         with self.lock:
             return {k: s["p"] for k, s in self.songs.items() if s["state"] == "busy"}
+
+
+class Together:
+    """Downloads that run at the same time, one from Spotify and one from SoundCloud, seen as one Live sort."""
+
+    def __init__(self, *parts):
+        self.parts, self.run = list(parts), parts[0].run
+
+    @property
+    def done(self):
+        return all(p.done for p in self.parts)
+
+    def add(self, part):
+        self.parts.append(part)
+
+    def snapshot(self):
+        seen = [p.snapshot() for p in self.parts]
+        folders = {}
+        for f in (f for s in seen for f in s["folders"]):
+            card = folders.setdefault(f["id"], dict(f, count=0))
+            card["count"] += f["count"]
+            card["new"] = card["new"] or f["new"]
+        return {"run": self.run, "done": all(s["done"] for s in seen), "line": " ".join(s["line"] for s in seen if s["line"]), "had": sum(s["had"] for s in seen),
+                "more": sum(s["more"] for s in seen), "songs": [x for s in seen for x in s["songs"]], "folders": list(folders.values())}
+
+    def progress(self):
+        return {k: v for p in self.parts for k, v in p.progress().items()}
+
+
+def shown(now, new):
+    """What the screen shows when `new` starts: it alone, or next to what's still going on."""
+    if now is None or now.done:
+        return new
+    if isinstance(now, Together):
+        now.add(new)
+        return now
+    return Together(now, new)
 
 
 # --------------------------------------------------------------------------

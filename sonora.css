@@ -194,7 +194,8 @@ body.q-on .word-side, body:not(.q-on) .queue-side { display: none !important; }
 .set-find:focus-within { border-color: var(--line); }
 .set-find input { flex: 1; min-width: 0; min-height: 38px; padding: 0; border: 0; border-radius: 0; background: none; outline: none; }
 .set-tabs { flex-wrap: wrap; justify-self: start; max-width: 100%; }
-.set-tabs button { display: inline-flex; align-items: center; gap: 8px; }
+.set-tabs button { display: inline-flex; align-items: center; gap: 7px; }
+@media (min-width: 900px) { .set-tabs button { padding-inline: 11px; } }
 .set-tabs button svg { width: 16px; height: 16px; }
 .set-tabs.dim button { opacity: .55; }
 .set-tabs.dim .glide { opacity: 0 !important; }

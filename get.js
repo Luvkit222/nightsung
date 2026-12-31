@@ -460,6 +460,7 @@
     if (r.sign !== String(main)) {
       r.sign = String(main);
       const side = [];
+      if (type === "scdl" && it.status === "running") side.push(watch());
       if (type === "scdl" && it.landed) side.push(btn("Play", playCloud, { icon: "play", main: it.status !== "running" }));
       if (type === "find" && it.landed) side.push(btn("Play", playFound, { icon: "play", main: it.status !== "running" }));
       if (type === "q") {

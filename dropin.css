@@ -36,3 +36,17 @@ dialog.sheet.dropin.done { width: min(560px, 94vw); height: fit-content; }
 .places li b, .places li span { display: block; overflow-wrap: anywhere; } .places li span { font-size: 14px; } .places .warn-text { color: var(--short); }
 .welcome .places { margin: 0; }
 .places[hidden] { display: none; }
+
+/* Settings > About (about.js). */
+.ab-top { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 8px 0 16px; } .ab-logo img { display: block; width: 56px; height: 56px; }
+.ab-top b { font-size: 21px; font-weight: 600; } .ab-top p { margin: 3px 0 0; } .ab-top .grow { flex: 1 1 240px; }
+.ab-links { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); } .ab-links a { text-decoration: none; }
+.ab-list { list-style: none; margin: 6px 0 12px; padding: 0; } .ab-list li { border-top: 1px solid var(--line); }
+.ab-head { display: flex; align-items: center; gap: 12px; padding: 10px 0; } .ab-open { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; padding: 4px 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.ab-open svg { flex: none; width: 18px; height: 18px; color: var(--grey); transition: transform 180ms var(--ease); } .ab-open[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.ab-open b, .ab-open .grey { display: block; } .ab-open .grey { font-size: 14px; } .ab-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+.ab-mine { flex: none; padding: 3px 10px; border-radius: 99px; background: var(--row); color: var(--grey); font-size: 13.5px; }
+.ab-notes { max-width: 72ch; padding: 0 0 16px 30px; } .ab-notes h4 { margin: 8px 0 4px; font-size: 15px; } .ab-notes ul { display: grid; gap: 7px; margin: 0; padding-left: 18px; list-style: disc; } .ab-notes li { border: 0; line-height: 1.5; } .ab-notes p { margin: 0 0 8px; }
+
+/* one name out of several */
+.one-name { cursor: pointer; } .link:has(.one-name):hover { text-decoration: none !important; } .one-name:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }

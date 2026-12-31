@@ -10,6 +10,7 @@ import json
 import os
 import random
 import re
+import shutil
 import sys
 import threading
 import time
@@ -105,6 +106,7 @@ class Extras(latest.Latest, newest.Newest):
         self.scdl = scdl_get.Scdl(app, self)
         self.casting = casting.Casting(app, self)
         self.updater = updater.Updater(app, log)
+        self.updater.keep = self._keep_before
         self.finder = finder.Finder(app, self)
         self.getting = getting.Getting(app, self)
         self.new = releases.Releases(folder, app.lock, app.changed, app.book, app._read_new, owned, lambda: {
@@ -1293,7 +1295,10 @@ class Extras(latest.Latest, newest.Newest):
 
     # ---- new music from your artists ----------------------------------------------------------------------
     def do_new_start(self, data):
-        return self.new.start()
+        return self.new.start(only=" ".join(str(data.get("artist") or "").split())[:200])
+
+    def do_new_artist(self, data):
+        return self.new.of(str(data.get("artist") or ""))
 
     def do_new_stop(self, data):
         self.new.stopping = True
@@ -1832,6 +1837,29 @@ class Extras(latest.Latest, newest.Newest):
         except updater.Trouble as exc:
             raise Plain(str(exc))
         return {}
+
+    def do_update_versions(self, data):
+        try:
+            rows = self.updater.versions(again=bool(data.get("again")))
+        except updater.Trouble as exc:
+            return {"ok": False, "message": str(exc), "rows": self.updater.public}
+        return {"rows": rows}
+
+    def do_update_go(self, data):
+        try:
+            self.updater.go_to(str(data.get("tag") or ""))
+        except updater.Trouble as exc:
+            raise Plain(str(exc))
+        return {}
+
+    def _keep_before(self, version):
+        """A copy of your settings, playlists, likes and so on, before an older version gets to work with them."""
+        import keep
+        to = updater.HOME / "Before going back" / ("%s, %s" % (time.strftime("%Y-%m-%d %H.%M"), version))
+        to.mkdir(parents=True, exist_ok=True)
+        for name in keep.NAMES:
+            if name != "ai_keys.json" and (self.folder / name).is_file():
+                shutil.copy2(self.folder / name, to / name)
 
     # ---- sixteen of your covers in one picture, for the launch animation ---------------------------------------------------------
     def do_launch_covers(self, data):

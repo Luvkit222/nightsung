@@ -203,7 +203,7 @@ def lately_one(artists, spotify, one, job):
         names.add((organizer.simple(r["name"]), r["total"]))
         songs, problem = release_songs(spotify, r["id"])
         if songs and not problem:
-            out.append({"id": r["id"], "name": r["name"], "kind": r["kind"], "date": r["date"], "songs": songs})
+            out.append({"id": r["id"], "name": r["name"], "kind": r["kind"], "date": r["date"], "songs": songs, "cover": r["cover"]})
         time.sleep(0.1)
         if len(out) >= 12:
             break
@@ -218,7 +218,8 @@ def new_one(item, job):
         day = str(date.get("isoString") or "")[:10]
         if not re.fullmatch(r"\d{4}-\d\d-\d\d", day):
             return None
-        one = {"id": r["id"], "name": r["name"], "type": r.get("type") or "", "total": r["tracks"]["totalCount"], "date": day}
+        one = {"id": r["id"], "name": r["name"], "type": r.get("type") or "", "total": r["tracks"]["totalCount"], "date": day,
+               "cover": next((p.get("url") or "" for p in (r.get("coverArt") or {}).get("sources") or []), "")}
     except (KeyError, IndexError, TypeError):
         return None
     one["kind"] = catalog.kind_of(one, job["single_max"], job["album_min"])

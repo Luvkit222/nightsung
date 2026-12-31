@@ -58,7 +58,7 @@
   p.bigBy.classList.add("np-by");
   const onAlbum = el("p", "grey np-by np-album"), both = el("div", "np-who"); p.bigBy.after(both); both.append(p.bigBy, onAlbum);
   onAlbum.addEventListener("click", () => { const s = lib.now(); if (s && s.album) { leave(); lib.openAlbum(s); } });
-  p.bigBy.addEventListener("click", () => { const s = lib.now(); if (s && s.who) { leave(); lib.openArtist(s.who); } });
+  p.bigBy.addEventListener("click", ev => { const s = lib.now(); if (s && s.who) { leave(); lib.openArtist(lib.whoAt(ev, s)); } });
 
   const foot = el("div", "np-foot"), seek = el("div", "np-seek"), from = el("span", "", "0:00"), to = el("span", "", "0:00"), line = el("input", "line");
   line.type = "range"; line.min = 0; line.max = 1000; line.value = 0; line.setAttribute("aria-label", "Where in the song");

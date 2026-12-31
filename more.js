@@ -1344,21 +1344,7 @@
     const app = part("Opening the app", MD.buttonRow("An icon on your desktop", "Double-click it to open Nightsung, with no browser needed.", "Add icon", ev => { const b = ev.currentTarget; wait(b, "Adding…", () => go("shortcut", {})).then(r => toast(r.message)); }));
     const anim = part("Animations", acts), launchPart = part("Launch animation", launchRow);
     const tempoPart = part("Tempo", MD.switchRow("auto_tempo", "Work out each song's tempo and key", "For the Tempo and Key columns under Songs, and for songs that mix well. It listens to a bit of each song while the app is otherwise quiet. Nothing is written into your music files."));
-    const upd = MD.buttonRow("Version", "", "Check for updates", ev => {
-      const u = (more() || {}).update || {}, b = ev.currentTarget;
-      if (u.newer && !u.dev) wait(b, "Starting…", () => go("update/now", {})).then(r => r && r.message && toast(r.message));
-      else go("update/check", {}).then(r => r && r.message && toast(r.message));
-    });
-    const updates = part("Updates", upd, MD.switchRow("auto_update", "Update by itself", "New versions download in the background and go in the next time you close Nightsung. Your music, settings and playlists are never touched."));
-    rows.prepend(pcOnly(app), pcOnly(launchPart), pcOnly(updates)); rows.append(aiPart, words, pcOnly(tempoPart), anim);
-    MD.choiceDraws.push(() => {
-      const u = more() ? more().update : null, b = upd.querySelector("button");
-      if (!u) return;
-      const busy = ["checking", "fetching", "restarting"].includes(u.status);
-      put(upd.querySelector(".grey"), "You have version " + u.now + (u.dev ? ", the copy the app is built from (it doesn't update itself)" : "") + ". " + (u.status === "checking" ? "Looking…" : u.told || ""));
-      if (!b.querySelector(".spin")) b.textContent = u.newer && !u.dev ? (u.staged ? "Restart to update" : "Update now") : "Check for updates";
-      b.disabled = busy;
-    });
+    rows.prepend(pcOnly(app), pcOnly(launchPart)); rows.append(aiPart, words, pcOnly(tempoPart), anim);
     MD.choiceDraws.push(o => {
       const p = ai.providers.find(x => x.id === o.ai), keys = (more() || { ai: { keys: [] } }).ai.keys || [], has = p && keys.includes(p.id);
       put(which.querySelector(".grey"), p && p.id === "claude" ? ai.plan === false ? "Claude Code isn't on this PC yet. Install it and sign in, then come back." : "Uses the subscription you're signed in to Claude Code with. No key needed." + GETS : SAYS + GETS);

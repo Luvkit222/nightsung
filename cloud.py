@@ -270,21 +270,29 @@ class Cloud:
             ok, msg = self.app.add_songs([{"id": h["id"], "title": h["title"], "artists": h["artists"], "seconds": h["seconds"]}
                                           for h in queue if not h["have"]], "Missing songs from SoundCloud", "You have them already.")
             told.append("%s found on Spotify%s" % (library_sorter.songs(len(queue)), ", and added to the queue." if ok else ". " + msg))
-        done, why = 0, ""
+        done, why, live = 0, "", None
+        if rest:                                        # they're in the Live sort too
+            art = {s["id"]: s.get("art") or "" for s in self.songs}
+            live = self.app.live_also("sc")
+            live.found([{"id": r["id"], "title": r["title"], "artist": ", ".join(r["artists"]), "cover": art.get(r["id"], "").replace("-large.", "-t300x300.")} for r in rest])
         for i, r in enumerate(rest):
             if self.stopping:
                 break
+            live.step(r["id"], 0)
             self._say("Downloading “%s” from SoundCloud…" % r["title"], i, len(rest))
             try:
-                self._one(r)
+                self._one(r, live)
                 done += 1
                 with self.lock:
                     self.result["missing"] = [x for x in self.result["missing"] if x["id"] != r["id"]]
                     self.run += 1
             except Exception as exc:
                 why = str(exc) if isinstance(exc, ValueError) else "Something went wrong."
+                live.failed(r["id"], why)
                 if not isinstance(exc, ValueError):
                     traceback.print_exc()
+        if live:
+            live.finish(self.stopping)
         if done:
             told.append("%s came straight from SoundCloud." % library_sorter.songs(done))
             self.app.book.look(again=True)
@@ -296,11 +304,11 @@ class Cloud:
         with self.lock:
             self.told = " ".join(told)
 
-    def _one(self, r):
-        put_in_library(self.app, self.more, dict(r, art=next((s["art"] for s in self.songs if s["id"] == r["id"]), "")))
+    def _one(self, r, live=None):
+        put_in_library(self.app, self.more, dict(r, art=next((s["art"] for s in self.songs if s["id"] == r["id"]), "")), live)
 
 
-def put_in_library(app, more, r):
+def put_in_library(app, more, r, live=None):
     """Fetch one song {title, artists, seconds, link, art} from where it is, and file it. Returns its place."""
     root, swapper = Path(app.book.library()), more.swapper
     if not root.is_dir():
@@ -321,8 +329,11 @@ def put_in_library(app, more, r):
     library = library_sorter.Library(root, options=app.library_options())
     place = root / more.checkup._place(library, {"file": "x.mp3", "tags": [
         r["title"], [artist], r["seconds"], "", r["title"], artist, 1, 1, "", False, ""]}, set())
+    new = not place.parent.exists()
     library._make_folder(place.parent)
     library._move(made, place)
+    if live:
+        live.landed(r["id"], place, root, new)
     return place
 
 

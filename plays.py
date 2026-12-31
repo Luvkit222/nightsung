@@ -35,6 +35,8 @@ class Plays:
         self.store, self.lock = Path(folder) / "plays.json", lock
         self.rows = [r for r in organizer.Organizer._load(self.store).get("plays") or []
                      if isinstance(r, list) and len(r) == 5]          # [when, file, title, artist, seconds heard]
+        for r in self.rows:
+            r[3] = organizer.with_commas(str(r[3] or ""))
         self.now, self.n = None, 0
 
     # ---- listening ------------------------------------------------------------------

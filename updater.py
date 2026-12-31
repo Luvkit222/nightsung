@@ -40,6 +40,7 @@ STAGE = APP_DIR / ".update"
 # and an address from the outside world (the environment, a web page) can't switch it on.
 TEST_FROM = APP_DIR / "update_test_from.txt"
 FAILED = APP_DIR / "update_failed.json"          # left by an update that couldn't be put in, so the next start can say so
+OLDEST = (1, 1, 0)                               # going back further would lose the way forward again
 FIRST, EVERY = 90, 12 * 3600             # seconds: the first look after starting, then how often
 NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 DETACHED = 0x00000008 if os.name == "nt" else 0
@@ -97,6 +98,7 @@ class Updater:
         self.now = current()
         self.status, self.latest, self.told, self.checked = "idle", "", "", 0
         self.staged, self.restart, self.closing = "", False, False
+        self.public, self.asked, self.keep = [], 0, None         # the versions on GitHub, when that was asked, and who copies your files first
         self._busy = threading.Lock()
         self.staged = self._waiting()
         self.told = self._failure()
@@ -314,6 +316,72 @@ class Updater:
             if not ok:
                 self.restart = False
                 self._say(status="ready", told=why)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    # ---- every version there is, and going to one of them ------------------------
+    def versions(self, again=False):
+        """Every version that's public on GitHub, the newest first: [{"tag", "date", "name", "notes"}]."""
+        if self.public and time.time() - self.asked < (60 if again else 3600):
+            return self.public
+        if self._test_folder():
+            out = [{"tag": line.rsplit("refs/tags/", 1)[-1], "date": "", "name": "", "notes": ""} for line in self._git("ls-remote", "--tags", "--refs", self._source()).splitlines()]
+        else:
+            try:
+                ask = urllib.request.Request("https://api.github.com/repos/%s/releases?per_page=100" % REPO, headers={"Accept": "application/vnd.github+json", "User-Agent": "Nightsung"})
+                with urllib.request.urlopen(ask, timeout=20) as r:
+                    out = [{"tag": x["tag_name"], "date": str(x.get("published_at") or "")[:10], "name": str(x.get("name") or "")[:120], "notes": str(x.get("body") or "")[:6000]}
+                           for x in json.load(r) if not x.get("draft") and not x.get("prerelease")]
+            except Exception:
+                raise Trouble("The list of versions couldn't be read from GitHub. Check your internet connection, then try again.") from None
+        out = sorted((v for v in out if parse(v["tag"]) >= OLDEST), key=lambda v: parse(v["tag"]), reverse=True)
+        with self.lock:
+            self.public, self.asked = out, time.time()
+            if out and parse(out[0]["tag"]) > parse(self.latest):
+                self.latest = out[0]["tag"]
+        return out
+
+    def go_to(self, tag):
+        """Put in the version `tag`, an older one too, then start again with it."""
+        if self.dev:
+            raise Trouble("This is the copy the app is built from, so it doesn't change itself. The installed app does.")
+        if tag not in [v["tag"] for v in self.versions()] or parse(tag) < OLDEST:
+            raise Trouble("That version isn't on GitHub.")
+        if parse(tag) == parse(self.now):
+            raise Trouble("That's the version you have.")
+        app = self.app
+        with app.lock:
+            busy = app.current is not None or any(it["status"] == "waiting" for it in app.queue)
+        if busy:
+            raise Trouble("Songs are downloading. Change the version when they're done.")
+        back = parse(tag) < parse(self.now)
+
+        def work():
+            if not self._busy.acquire(timeout=600):
+                return
+            try:
+                self._say(status="fetching", told="Getting version %s…" % plain(tag))
+                self._fetch(tag)
+                if back:
+                    if self.keep:
+                        self.keep(self.now)                     # an older version may not know everything in them
+                    ok, why = app.choose({"auto_update": False})        # or it would update itself again within two minutes
+                    if not ok:
+                        raise Trouble(why)
+                self.restart = True
+                self._say(status="restarting", staged=tag, told="Putting in version %s. The app opens again in a few seconds." % plain(tag))
+                self.log("going from %s to %s" % (self.now, tag))
+                ok, why = app.quit()
+                if not ok:
+                    self.restart = False
+                    self._say(status="idle", staged="", told=why)
+            except Trouble as exc:
+                self._say(status="idle", staged="", told=str(exc))
+            except Exception:
+                self.log("changing the version failed: " + traceback.format_exc())
+                self._say(status="idle", staged="", told="That version couldn't be put in. You're still on version %s." % self.now)
+            finally:
+                self._busy.release()
 
         threading.Thread(target=work, daemon=True).start()
 

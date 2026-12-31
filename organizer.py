@@ -109,6 +109,19 @@ def _clock(seconds):
 NO_TAGS = ("", [], 0, "", "", "", 0, 0, "", False, "")
 
 
+def with_commas(artist):
+    """"Kanye West/Ye" → "Kanye West, Ye": how spotDL puts more than one artist in a file, written the way people read it.
+    A slash that belongs to the name stays: AC/DC, "Axwell /\\ Ingrosso", "w/ somebody"."""
+    parts = re.split(r"(?<=[^\s/])/(?=[^\s/\\])", artist)
+    out = parts[:1]
+    for p in parts[1:]:
+        if len(p) <= 2 and len(out[-1]) <= 2:           # (AC, DC)
+            out[-1] += "/" + p
+        else:
+            out.append(p)
+    return ", ".join(out)
+
+
 def read_tags(path):
     """(title, artists, seconds, Spotify id, album, album artist, track, tracks on the release,
     genre, has a cover picture, year) from the file itself; blanks when it can't be read."""

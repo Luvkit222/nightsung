@@ -30,3 +30,6 @@ installer/stage/
 
 # Pictures you chose for your profile and artists
 pictures/
+
+# Python packages that were downloaded to look at
+*.whl

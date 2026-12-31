@@ -22,7 +22,7 @@
 
 <p align="center"><img src="docs/images/download.webp" alt="The Download page: the covers of five releases joined into one picture, half of it still grey"></p>
 
-**Sorts them for you.** Each song goes to its artist, under Albums, EPs or Singles. You can watch that happen as a tornado, a black hole or plain lists.
+**Sorts them for you.** Each song goes to its artist, under Albums, EPs or Singles. You can watch that happen as a tornado, a black hole, two portals or plain lists, for Spotify and SoundCloud.
 
 <p align="center"><img src="docs/images/live.webp" alt="Live sort: album covers circle a black hole and fall into their folders"></p>
 
@@ -55,13 +55,13 @@ The songs, artists and covers in these pictures are made up.
 
 You need Windows 10 or 11 (64-bit) and **Python 3.11 or newer**, free from the Microsoft Store: search there for Python 3.13 and click Get.
 
-1. Download **Nightsung-Setup-1.4.0.exe** from the [Releases page](https://github.com/Luvkit222/nightsung/releases/latest) and double-click it.
+1. Download **Nightsung-Setup-1.5.0.exe** from the [Releases page](https://github.com/Luvkit222/nightsung/releases/latest) and double-click it.
 2. Open Nightsung from its desktop icon or the Start menu.
 3. The first time, five short screens set everything up: where your music is, the free helper programs that read albums and covers and download music, and how it looks. Skipped the helpers? Click **Needs setup** at the bottom left, then **Set up**.
 
-**Rather not install anything?** Take **Nightsung-1.4.0.zip** instead, unpack all of it, and double-click **Nightsung** in the folder.
+**Rather not install anything?** Take **Nightsung-1.5.0.zip** instead, unpack all of it, and double-click **Nightsung** in the folder.
 
-**Windows may warn you** that it doesn't know this program, because it isn't signed. That costs money every year. To make sure you have the real file, compare its SHA-256 with the one on the Releases page (`Get-FileHash Nightsung-Setup-1.4.0.exe` in PowerShell shows it). Then choose **More info** and **Run anyway**.
+**Windows may warn you** that it doesn't know this program, because it isn't signed. That costs money every year. To make sure you have the real file, compare its SHA-256 with the one on the Releases page (`Get-FileHash Nightsung-Setup-1.5.0.exe` in PowerShell shows it). Then choose **More info** and **Run anyway**.
 
 To remove it, go to **Settings > Apps** in Windows, or delete the zip's folder. Your music stays.
 
@@ -71,7 +71,7 @@ To remove it, go to **Settings > Apps** in Windows, or delete the zip's folder. 
 - To find lyrics, covers, genres and albums, the app asks websites such as LRCLIB, YouTube Music, Spotify and MusicBrainz about a song's title and artist.
 - Listening to a song for its words happens on your PC.
 - The page's letters come from Google Fonts, so Google can see that your PC asked for them.
-- **Update by itself** is on to start with: new versions of this project are put in when you close the app. You can switch it off in Settings.
+- **Update by itself** is on to start with: new versions of this project are put in when you close the app. You can switch it off in Settings > About, and go back to an older version there.
 - **Ask AI** is off until you choose a helper. It then gets names of songs, artists, playlists and files, lyrics, your rules and what you type, never your music. A helper on your own PC sends nothing out. It suggests, and you say yes first. Only the assistant works by itself: it does the jobs you ask for or schedule, and follows your rules. It asks before changing more than 20 songs in one go, except when it fills in empty genres, adds missing lyrics or files new downloads. It never sends songs to the Recycle Bin.
 - The phone page is off until you switch it on. Use this only on Wi-Fi you trust. The connection isn't encrypted.
 

@@ -26,7 +26,7 @@
 .ls-card.fail:disabled { cursor: default; background: none; border-style: dashed; border-color: var(--line); color: var(--grey); }
 .ls-rest { justify-content: center; margin: 0; padding-inline: 14px; color: var(--grey); font-size: 13.5px; font-weight: 500; }
 
-/* the tornado and the black hole */
+/* the tornado, the black hole and the portals */
 .ls-whirl { position: relative; isolation: isolate; overflow: hidden; border-radius: 14px; }
 .ls-sky { height: clamp(330px, 48vh, 460px); }
 .ls canvas { position: absolute; left: 0; top: 0; width: 100%; pointer-events: none; }
@@ -46,9 +46,9 @@
 .ls-art u, .ls-row u { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform 500ms linear; }
 .ls-tile:not(.busy) u { opacity: 0; }
 .ls-tile .ls-art u { height: 5px; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
-.ls[data-mode="hole"] .ls-tile .ls-words b { color: #F1F1EF; }
-.ls[data-mode="hole"] .ls-tile .ls-words small { color: #B9B1A9; }
-.ls[data-mode="hole"] .ls-tile .ls-words { text-shadow: 0 1px 6px #000, 0 0 2px #000; }
+.ls:is([data-mode="hole"], [data-mode="portal"]) .ls-tile .ls-words b { color: #F1F1EF; }
+.ls:is([data-mode="hole"], [data-mode="portal"]) .ls-tile .ls-words small { color: #B9B1A9; }
+.ls:is([data-mode="hole"], [data-mode="portal"]) .ls-tile .ls-words { text-shadow: 0 1px 6px #000, 0 0 2px #000; }
 .ls[data-mode="tornado"] .ls-tile .ls-words { text-shadow: 0 0 5px var(--panel), 0 0 5px var(--panel), 0 0 2px var(--panel); }
 
 /* three plain lists */

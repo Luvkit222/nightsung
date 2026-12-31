@@ -1,7 +1,8 @@
 // Live sort: while music comes in, its covers go round until they're here, and then land in their folder (the Activity page).
-// It only shows what the app says has really happened, or the labelled demo. Three ways to see the same thing:
+// It only shows what the app says has really happened, or the labelled demo. Four ways to see the same thing:
 //   tornado   the covers go round in a whirlwind; what's coming in hangs at the front, and drops out of the bottom into its folder
 //   hole      they circle a black hole; each one falls in, and its folder lights up
+//   portal    they're pulled into one ring of light, and come out of the other one, over their folder; what fails is thrown back out
 //   simple    three plain lists: Found, Folders and Failed
 (function () {
   "use strict";
@@ -11,9 +12,10 @@
   const { $, el, icon, put, plural, post, toast, lost, ask, copyText, keep, kept, served } = MD;
   const calm = matchMedia("(prefers-reduced-motion: reduce)"), small = matchMedia("(max-width: 620px)");
   const TAU = Math.PI * 2, SETTLED = { filed: 1, look: 1, owned: 1, held: 1 }, WAITING = { found: 1, busy: 1 };
-  const MODES = [["tornado", "Tornado"], ["hole", "Black hole"], ["simple", "Simple"]];
+  const MODES = [["tornado", "Tornado"], ["hole", "Black hole"], ["portal", "Portal"], ["simple", "Simple"]];
   const mix = (a, b, t) => a + (b - a) * t, soft = t => t * t * (3 - 2 * t), out = t => 1 - Math.pow(1 - t, 3), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const run = () => (MD.state() && MD.state().queue || []).some(i => i.status === "downloading");
+  const cloudRuns = () => { const c = ((MD.state() || {}).more || {}).scdl; return !!c && c.status === "running"; };
+  const run = () => cloudRuns() || (MD.state() && MD.state().queue || []).some(i => i.status === "downloading");
 
   let mode = kept("live-mode", window.ON_PHONE ? "simple" : "tornado");
   if (!MODES.some(m => m[0] === mode)) mode = "tornado";
@@ -57,7 +59,7 @@
     whirl.box.hidden = simple; lists.box.hidden = !simple;
     if (simple) { whirl.clear(); lists.draw(now); } else { lists.clear(); whirl.draw(now, landed, moving); }
     trays(now);
-    const total = now.songs.filter(s => s.state !== "gone").length, left = now.songs.filter(s => WAITING[s.state]).length;
+    const total = now.songs.filter(s => s.state !== "gone").length + (now.more || 0), left = now.songs.filter(s => WAITING[s.state]).length + (now.more || 0);
     put($("liveLine"), now.done ? now.line : (now.run === "demo" ? "Demo: " : "") + (total ? total - left + " of " + plural(total, "song") + " sorted" : "Getting the list of songs…"));
     if (now.done && !failedOf(now).length) foldTimer = setTimeout(fold, 8000);      // what failed stays until you've seen it
     if (MD.sorting) MD.sorting();
@@ -110,13 +112,14 @@
 
   // the songs you have already, and the ones that wait for your OK: one line each, under everything
   const trayBox = el("div", "ls-trays"), tray = {};
-  [["owned", "check", "Already in your library"], ["held", "clock", "Waiting for your OK"]].forEach(([k, pic, words]) => {
+  [["owned", "check", "Already in your library"], ["held", "clock", "Waiting for your OK"], ["had", "check", "Got from SoundCloud before, so skipped"]].forEach(([k, pic, words]) => {
     const t = tray[k] = { el: el("p", "ls-tray"), n: el("b"), names: el("span", "grey") };
     t.el.append(icon(pic), el("span", "", words), t.n, t.names); t.el.hidden = true; trayBox.append(t.el);
   });
   function trays(now) {
     Object.entries(tray).forEach(([k, t]) => {
       const s = now.songs.filter(x => x.state === k);
+      if (k === "had") { t.el.hidden = !now.had; put(t.n, String(now.had || 0)); return; }
       t.el.hidden = !s.length; put(t.n, String(s.length)); put(t.names, s.slice(-6).reverse().map(x => x.title).join(", ") + (s.length > 6 ? "…" : ""));
     });
   }
@@ -154,8 +157,8 @@
       clear() { if (!found.ul.children.length && !folders.ul.children.length && !failed.ul.children.length) return; [drawFound, drawFailed, drawFolders].forEach(f => f([])); [found, folders, failed].forEach(c => c.ul.replaceChildren()); },
       draw(now) {
         const wait = now.songs.filter(s => s.state === "busy").concat(now.songs.filter(s => s.state === "found")), bad = failedOf(now);
-        put(found.n, wait.length ? String(wait.length) : ""); put(folders.n, now.folders.length ? String(now.folders.length) : ""); put(failed.n, bad.length ? String(bad.length) : "");
-        put(found.none, wait.length > MOST ? "And " + (wait.length - MOST) + " more after these" : wait.length ? "" : now.songs.length ? "All songs are sorted." : "Getting the list of songs…");
+        put(found.n, wait.length ? String(wait.length + (now.more || 0)) : ""); put(folders.n, now.folders.length ? String(now.folders.length) : ""); put(failed.n, bad.length ? String(bad.length) : "");
+        put(found.none, wait.length + (now.more || 0) > MOST ? "And " + (wait.length + (now.more || 0) - Math.min(MOST, wait.length)) + " more after these" : wait.length ? "" : now.songs.length ? "All songs are sorted." : "Getting the list of songs…");
         put(folders.none, now.folders.length ? "" : "They show up here as songs come in."); put(failed.none, bad.length ? "" : "Nothing so far.");
         failed.box.classList.toggle("some", bad.length > 0); why.hidden = !bad.length;
         drawFound(wait.slice(0, MOST)); drawFolders([...now.folders].reverse()); drawFailed(bad.slice(0, MOST));
@@ -163,7 +166,7 @@
       step(moves) { if (!latest) return; latest.songs.forEach(s => { if (moves[s.id] != null) s.p = moves[s.id]; }); lists.draw(latest); } };
   })();
 
-  // ==== The two that move =======================================================================================
+  // ==== The three that move =======================================================================================
   // Every cover is an element of its own, put in its place on each frame. The wind and the light are painted on two sheets:
   // one behind everything, and one between the covers at the back and the ones at the front.
   const whirl = (() => {
@@ -265,7 +268,96 @@
         return { x: cx + x * Math.cos(TILT) - y * Math.sin(TILT), y: cy + x * Math.sin(TILT) + y * Math.cos(TILT), k: mix(f.k, .1, a), turn: turn * 57.3 + 90, long: 1 + 1.5 * a * a, o: a >= 1 ? 0 : 1 - Math.max(0, a - .8) * 3, behind: Math.sin(turn) < 0 && a > .3 };
       }
     };
-    const scene = () => using() === "hole" ? hole : tornado;
+
+    // ---- two portals ----------------------------------------------------------------------------------------
+    // In on the left, out on the right. Each ring takes the colour of the cover that goes through it.
+    const REST = [[124, 108, 255], [54, 214, 190]], hues = new Map(), pen = el("canvas").getContext("2d", { willReadFrequently: true });
+    const vivid = c => { const hi = Math.max(...c), lo = Math.min(...c); return (hi - lo) * (.35 + hi / 255); };
+    /** Light enough to glow, whatever the cover is like. */
+    const glowing = c => { const hi = Math.max(...c, 1), k = 235 / hi, g = c.map(v => Math.min(255, v * k)); return g.map(v => Math.round(mix(255, v, .86))); };
+    function hue(s) {
+      const key = s.cover || s.id;
+      if (hues.has(key)) return hues.get(key);
+      hues.set(key, null);
+      if (s.paint) { const all = (s.paint.match(/#[0-9A-F]{6}/gi) || []).map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))).sort((a, b) => vivid(b) - vivid(a)); if (all.length) hues.set(key, glowing(all[0])); return hues.get(key); }
+      const from = MD.joined.picture(s);
+      if (from) { const img = new Image(); img.onload = () => { try {
+        pen.canvas.width = pen.canvas.height = 10; pen.drawImage(img, 0, 0, 10, 10);
+        const d = pen.getImageData(0, 0, 10, 10).data; let best = null;
+        for (let i = 0; i < d.length; i += 4) { const c = [d[i], d[i + 1], d[i + 2]]; if (!best || vivid(c) > vivid(best)) best = c; }
+        if (best && vivid(best) > 22) hues.set(key, glowing(best));
+      } catch (e) { /* it keeps the colour it had */ } }; img.src = from; }
+      return null;
+    }
+    const portal = {
+      tone: REST.map(c => [...c]), want: REST.map(c => [...c]), flash: [0, 0], since: [-99, -99],
+      rings: () => small.matches ? [[.8, 3], [1.12, 5]] : [[.8, 5], [1.12, 8]], turns: [.42, .26], far: 2.1, long: 1.5,
+      high: () => Math.min(H * .29, W * .2),
+      mid(i) { return [W * (small.matches ? [.27, .77] : [.29, .76])[i], H * (i ? .5 : .42)]; },
+      at(k, angle) { const [cx, cy] = this.mid(0), r = this.high() * 1.5 * k; return [cx + Math.cos(angle) * Math.min(r * 1.25, W * .215 * k), cy + Math.sin(angle) * r * .62 + Math.sin(time * 1.1 + angle * 3) * 4]; },
+      busy(j, n) { const gap = small.matches ? 104 : 158, off = j - (n - 1) / 2; return [W * (n > 3 ? .5 : small.matches ? .5 : .42) + off * gap + Math.sin(time * 1.1 + j * 2) * 7, H * .755 + Math.sin(time * 1.7 + j * 1.7) * 5]; },
+      seed() {
+        wind = Array.from({ length: small.matches ? 60 : 110 }, (_, i) => ({ i: i % 2, a: Math.random() * TAU, long: .3 + Math.random() * 1.2, w: .7 + Math.random() * 2, v: .7 + Math.random() * .9, k: Math.random() }));
+        stars = Array.from({ length: 80 }, () => ({ x: Math.random(), y: Math.random(), r: Math.random() * 1.1 + .3, a: Math.random() * TAU }));
+      },
+      /** A song goes through ring `i`. */
+      through(i, s) { this.want[i] = hue(s) || REST[i]; this.flash[i] = 1; this.since[i] = time; },
+      paint(dt) {
+        const ry = this.high(), c = i => this.tone[i].map(Math.round).join(",");
+        const bg = A.createLinearGradient(0, 0, W, H); bg.addColorStop(0, "#0E0B1C"); bg.addColorStop(.55, "#08090F"); bg.addColorStop(1, "#07130F"); A.fillStyle = bg; A.fillRect(0, 0, W, H);
+        stars.forEach(s => { A.beginPath(); A.arc(s.x * W, s.y * H, s.r, 0, TAU); A.fillStyle = "rgba(230,232,255," + (.2 + .16 * Math.sin(time * .9 + s.a)) + ")"; A.fill(); });
+        [0, 1].forEach(i => {
+          this.flash[i] = Math.max(0, this.flash[i] - dt * 1.5);
+          if (time - this.since[i] > 2.4) this.want[i] = REST[i];                  // nothing came through for a while: its own colour again
+          this.tone[i] = this.tone[i].map((v, n) => mix(v, this.want[i][n], 1 - Math.exp(-dt * 5)));
+          const [cx, cy] = this.mid(i), f = this.flash[i], b = ry * (1 + f * .07 + Math.sin(time * 1.6 + i * 2) * .012), a = b * .56;
+          const glow = A.createRadialGradient(cx, cy, b * .3, cx, cy, b * (1.75 + f * .5));
+          glow.addColorStop(0, "rgba(" + c(i) + "," + (.34 + f * .4) + ")"); glow.addColorStop(1, "rgba(" + c(i) + ",0)"); A.fillStyle = glow; A.fillRect(0, 0, W, H);
+          // what's behind it: a tunnel that turns
+          A.save(); A.beginPath(); A.ellipse(cx, cy, a, b, 0, 0, TAU); A.clip();
+          const deep = A.createRadialGradient(cx, cy, 0, cx, cy, b); deep.addColorStop(0, "rgba(" + (i ? "240,250,255" : "4,4,10") + "," + (i ? .2 + f * .6 : 1) + ")"); deep.addColorStop(.35, "#06060C"); deep.addColorStop(1, "rgba(" + c(i) + ",.42)");
+          A.fillStyle = "#06060C"; A.fillRect(cx - a, cy - b, a * 2, b * 2); A.fillStyle = deep; A.fillRect(cx - a, cy - b, a * 2, b * 2);
+          for (let n = 0; n < 7; n++) {                                       // rings that run in on the left, and out on the right
+            const q = ((time * (.22 + f * .5) + n / 7) % 1 + 1) % 1, k = i ? q : 1 - q;
+            A.beginPath(); A.ellipse(cx, cy, a * k, b * k, 0, 0, TAU); A.lineWidth = .6 + 2 * k; A.strokeStyle = "rgba(" + c(i) + "," + (.42 * k * (1 - Math.abs(k - .6))).toFixed(3) + ")"; A.stroke();
+          }
+          A.restore();
+          // the ring itself
+          for (const [w, o, col] of [[ry * .15, .16 + f * .2, c(i)], [ry * .07, .55 + f * .3, c(i)], [ry * .024, .95, this.tone[i].map(v => Math.round(mix(v, 255, .72))).join(",")]]) { A.beginPath(); A.ellipse(cx, cy, a, b, 0, 0, TAU); A.lineWidth = w; A.strokeStyle = "rgba(" + col + "," + o + ")"; A.stroke(); }
+        });
+        wind.forEach(p => {                                                     // light that runs round the rings and flies off
+          const [cx, cy] = this.mid(p.i), f = this.flash[p.i]; p.a += dt * p.v * (p.i ? 1.5 : -1.5) * (1 + f); p.k += dt * .22 * p.v; if (p.k > 1) p.k = 0;
+          const out_ = p.i ? 1 + p.k * .42 : 1.42 - p.k * .42, b = ry * out_, a = b * .56, fade = Math.sin(Math.PI * p.k);
+          B.beginPath(); B.ellipse(cx, cy, a, b, 0, p.a, p.a + p.long * (1.5 - out_ * .6)); B.lineWidth = p.w; B.strokeStyle = "rgba(" + c(p.i) + "," + (.55 * fade * (1 + f * .6)).toFixed(3) + ")"; B.stroke();
+        });
+        going.forEach(t => {                                                    // the way between the two, while a song is on it
+          if (t.go.kind !== "filed" || t.go.q < .34 || t.go.q > .66) return;
+          const b = (t.go.q - .34) / .32, [x1, y1] = this.mid(0), [x2, y2] = this.mid(1), at = q => [mix(x1, x2, q), mix(y1, y2, q) - Math.sin(Math.PI * q) * H * .26];
+          for (let n = 0; n < 14; n++) { const q = soft(clamp(b, 0, 1)) - n * .022; if (q <= 0 || q >= 1) continue; const [x, y] = at(q); B.beginPath(); B.arc(x, y, Math.max(.6, 4.6 - n * .3), 0, TAU); B.fillStyle = "rgba(" + this.tone[0].map((v, m) => Math.round(mix(v, this.tone[1][m], q))).join(",") + "," + (.95 - n * .065) + ")"; B.fill(); }
+        });
+      },
+      /** Drawn long and thin into the one, and out of the other the same way. */
+      filed(q, f, to, s) {
+        const [x1, y1] = this.mid(0), [x2, y2] = this.mid(1);
+        if (q < .36) {
+          const a = q / .36, e = a * a, near = clamp((a - .55) / .45, 0, 1);
+          if (a > .8 && !f.in) { f.in = true; this.through(0, s); }
+          return { x: mix(f.x, x1, e), y: mix(f.y, y1, e) - Math.sin(Math.PI * a) * 26, k: mix(f.k, .34, e), turn: Math.sin(a * 5) * 9 * (1 - a), wide: 1 - near * .82, tall: 1 + near * .9, o: a > .97 ? 0 : 1 };
+        }
+        if (q < .64) return { x: x1, y: y1, k: .1, o: 0 };
+        const b = (q - .64) / .36, near = clamp(1 - b / .4, 0, 1), e = out(b);
+        if (!f.out) { f.out = true; this.through(1, s); }
+        return { x: mix(x2, to.x, soft(b)), y: mix(y2, to.y, b * b) - Math.sin(Math.PI * b) * 22, k: mix(.5, to.k, e), turn: (1 - b) * -8, wide: 1 - near * .75, tall: 1 + near * .8, o: Math.min(1, b * 9) };
+      },
+      /** What failed goes in, and is thrown straight back out. */
+      look(q, f, to, s) {
+        const [x, y] = this.mid(0);
+        if (q < .34) { const a = q / .34, e = a * a; return { x: mix(f.x, x, e), y: mix(f.y, y, e), k: mix(f.k, .5, e), turn: 0, wide: 1 - clamp((a - .7) / .3, 0, 1) * .5 }; }
+        if (!f.in) { f.in = true; this.want[0] = [255, 96, 84]; this.flash[0] = 1; this.since[0] = time; }
+        const b = (q - .34) / .66; return { x: mix(x, to.x, soft(b)), y: mix(y, to.y, b * b) - Math.sin(Math.PI * b) * 130, k: mix(.5, to.k, b), turn: b * 540 };
+      }
+    };
+    const scene = () => ({ hole, portal })[using()] || tornado;
 
     // ---- the covers ----------------------------------------------------------------------------------------
     function tile(s) {
@@ -293,11 +385,11 @@
       if (t.go) {
         const g = t.go, q = g.q = clamp((time - g.at) / g.long, 0, 1);
         g.to = g.where() || g.to || { x: W / 2, y: H, k: .4 };
-        const e = soft(q), p = g.kind === "filed" ? sc.filed(q, g.from, g.to)
+        const e = soft(q), p = g.kind === "filed" ? sc.filed(q, g.from, g.to, t.s) : g.kind === "look" && sc.look ? sc.look(q, g.from, g.to, t.s)
           : { x: mix(g.from.x, g.to.x, e), y: mix(g.from.y, g.to.y, e) - Math.sin(Math.PI * q) * (g.kind === "look" ? 110 : 60), k: mix(g.from.k, g.to.k, e), turn: g.kind === "look" ? e * 360 : 0 };
         t.x = p.x; t.y = p.y; t.k = p.k;
         const long = p.long || 1;
-        t.el.style.transform = "translate(" + t.x.toFixed(1) + "px," + t.y.toFixed(1) + "px) translate(-50%,-50%) rotate(" + (p.turn || 0).toFixed(1) + "deg) scale(" + (t.k * long).toFixed(3) + "," + (t.k / Math.sqrt(long)).toFixed(3) + ")";
+        t.el.style.transform = "translate(" + t.x.toFixed(1) + "px," + t.y.toFixed(1) + "px) translate(-50%,-50%) rotate(" + (p.turn || 0).toFixed(1) + "deg) scale(" + (t.k * long * (p.wide || 1)).toFixed(3) + "," + (t.k / Math.sqrt(long) * (p.tall || 1)).toFixed(3) + ")";
         t.el.style.opacity = p.o == null ? 1 : p.o; t.el.style.zIndex = p.behind ? 30 : 140; t.words.style.opacity = 0;
         if (q >= 1) { t.el.remove(); going.splice(going.indexOf(t), 1); g.done(); }
         return;
@@ -382,17 +474,17 @@
           t.s = s;
           if (s.state === "filed") {
             count(s.folder, 1);
-            send(t, "filed", () => spot(c && !c.el.hidden ? c.art.box : moreCards), using() === "hole" ? 1.25 : 1.05, quiet => { count(s.folder, -1); wear(); counts(); if (!quiet && c) { bump(c); if (using() === "hole") c.el.animate([{ boxShadow: "0 0 0 1px rgba(255,176,90,.9), 0 0 26px rgba(255,150,60,.75)" }, { boxShadow: "0 0 0 1px rgba(255,176,90,0), 0 0 26px rgba(255,150,60,0)" }], { duration: 900 }); } });
+            send(t, "filed", () => spot(c && !c.el.hidden ? c.art.box : moreCards), scene().long || (using() === "hole" ? 1.25 : 1.05), quiet => { count(s.folder, -1); wear(); counts(); if (!quiet && c) { bump(c); if (using() === "hole") c.el.animate([{ boxShadow: "0 0 0 1px rgba(255,176,90,.9), 0 0 26px rgba(255,150,60,.75)" }, { boxShadow: "0 0 0 1px rgba(255,176,90,0), 0 0 26px rgba(255,150,60,0)" }], { duration: 900 }); } });
           } else if (s.state === "look") {
             count("failed", 1);
-            send(t, "look", () => spot(failed.art.box, .5), .95, quiet => { count("failed", -1); counts(); if (!quiet) { bump(failed); failed.art.box.animate([0, -14, 12, -8, 5, 0].map(d => ({ transform: "rotate(" + d + "deg)" })), { duration: 420 }); } });
+            send(t, "look", () => spot(failed.art.box, .5), scene().look ? 1.35 : .95, quiet => { count("failed", -1); counts(); if (!quiet) { bump(failed); failed.art.box.animate([0, -14, 12, -8, 5, 0].map(d => ({ transform: "rotate(" + d + "deg)" })), { duration: 420 }); } });
           } else send(t, s.state, () => spot(tray[s.state] && tray[s.state].el, .3), .8, () => {});
         });
         // the ones still to come
         const busy = now.songs.filter(s => s.state === "busy").slice(0, small.matches ? 3 : 5), rings = scene().rings(), cap = rings.reduce((n, r) => n + r[1], 0);
         const rest = now.songs.filter(s => s.state === "found"), wait = rest.slice(0, cap), show = new Set([...busy, ...wait].map(s => s.id));
         tiles.forEach((t, id) => { if (!show.has(id)) { t.el.remove(); tiles.delete(id); } });
-        const fill = s => { let t = tiles.get(s.id); if (!t) { t = tile(s); t.angle = Math.random() * TAU; t.fresh = true; if (W) [t.x, t.y] = scene().at(using() === "hole" ? 1.7 : -.12, t.angle); tiles.set(s.id, t); } t.s = s; dress(t); return t; };
+        const fill = s => { let t = tiles.get(s.id); if (!t) { t = tile(s); t.angle = Math.random() * TAU; t.fresh = true; if (W) [t.x, t.y] = scene().at(scene().far || (using() === "hole" ? 1.7 : -.12), t.angle); tiles.set(s.id, t); } t.s = s; dress(t); return t; };
         busy.forEach((s, j) => { const t = fill(s); t.ring = -1; t.slot = j; t.of = busy.length; });
         // the ones on their way each keep their place; one that moves up takes a place that has come free
         let at = 0;
@@ -403,7 +495,7 @@
           here.forEach(t => { if (t.ring === ring && t.slot < places[ring] && !taken.has(t.slot)) taken.add(t.slot); else t.ring = -1; });
           here.forEach(t => { if (t.ring < 0) { t.ring = ring; t.slot = 0; while (taken.has(t.slot)) t.slot++; taken.add(t.slot); } t.h = h; t.of = places[ring]; });
         });
-        waiting = rest.length - wait.length;
+        waiting = rest.length - wait.length + (now.more || 0);
         put(more, waiting > 0 ? "+ " + waiting + " more on their way" : "");
         counts(); wake();
       },
