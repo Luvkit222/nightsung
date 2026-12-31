@@ -204,6 +204,7 @@
       });
       bar.append(see, all); kids.push(bar, ul); seen(open); paint();
     }
+    if (a.kind === "playlist" && MD.copies) { const b = el("button", "get-all", "Keep it as a playlist here too"); b.type = "button"; b.addEventListener("click", () => MD.copies.open(a.link)); (kids[1] && kids[1].classList.contains("get-tick") ? kids[1] : T.w).append(b); }
     look.replaceChildren(...kids);
     showLook(me); need(); paintGo();
   }

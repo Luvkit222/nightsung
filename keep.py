@@ -14,7 +14,7 @@ from pathlib import Path
 
 GONE, BUSY, DAMAGED = "gone", "busy", "damaged"
 WAITS = (0.05, 0.1, 0.25, 0.6, 1)       # seconds between tries: a virus scan or OneDrive soon lets go
-NAMES = {"settings.json": "your settings", "playlists.json": "your playlists", "likes.json": "your liked songs", "plays.json": "your play counts",
+NAMES = {"settings.json": "your settings", "playlists.json": "your playlists", "likes.json": "your liked songs", "copied.json": "your copied playlists", "plays.json": "your play counts",
          "failed_songs.json": "the songs that failed", "cleanup_log.json": "the changes you can undo", "organizer.json": "your Spotify links",
          "assistant.json": "the assistant's choices", "ai_keys.json": "your AI key"}
 _LOCKS, _GUARD = {}, threading.Lock()

@@ -1915,7 +1915,7 @@ def _(root):
 # What the page doesn't offer on a phone, and what a phone may not do.
 AT_THE_PC = set("""show setup check open_folder pick_folder quit match_file song_show more_ai_key more_backup_choose more_carry_choose more_phone_code
 more_phone_here more_phone_off more_phone_on more_phone_qr more_scdl_install more_launch_covers more_shortcut more_song_folder more_sync_setup more_update_check more_update_now""".split())
-OPTIONS_AT_THE_PC = {"phone", "start_button", "ai_address", "auto_tempo", "auto_update", "launch"}
+OPTIONS_AT_THE_PC = {"phone", "start_button", "ai_address", "auto_tempo", "auto_update", "launch", "discord", "discord_id"}
 
 
 @check("Your phone may ask only for what its page needs: every button is on one list or the other")
@@ -2269,6 +2269,7 @@ def _newest(root, files=(), **app):
     x.changed = lambda: None
     x.book = _Book(music, files)
     x.queued = []
+    x.copied = type("C", (), {"synced": lambda self, link, songs: None})()
     x.plays = type("P", (), {"rows": []})()
     x.rules = type("R", (), {"skips": staticmethod(lambda who: False)})()
     x.new = type("N", (), {"list": [], "_rows": lambda self: list(self.list), "rows": lambda self: {"rows": []},
@@ -2321,6 +2322,102 @@ def _(root):
     expect(h["then"], ["Bo/c.mp3"], "on this day")
     expect(sorted(h["week"]), ["Ann/a.mp3", "Ann/b.mp3", "Bo/c.mp3"], "new this week")
     expect((h["liked"], h["liked_n"]), (["Ann/b.mp3"], 1), "liked songs")
+
+
+def _copying(root, titles):
+    """Copied playlists on a real song book; `titles` are the songs that are here."""
+    import copylists
+    import songbook
+    music = Path(root) / "Music"
+    music.mkdir(exist_ok=True)
+    x = type("X", (), {})()
+    x.folder, x.gone, x.follows = Path(root) / "kept", [], []
+    x.folder.mkdir(exist_ok=True)
+    x.changed = lambda: None
+    x.do_follow_remove = lambda data: x.gone.append(data["link"])
+    x.follow_copy = lambda link, name, known: x.follows.append((link, known))
+    app = type("App", (), {})()
+    app.lock, app.queued = threading.RLock(), []
+    book = songbook.Songbook.__new__(songbook.Songbook)
+    book.lock, book.lists, book.lists_file, book.run = app.lock, [], x.folder / "lists.json", 1
+    book.library, book.changed = lambda: str(music), lambda: None
+    book.songs = [{"file": t + ".mp3"} for t in titles]
+    app.book = book
+    app._owned = lambda where: type("O", (), {"find": staticmethod(lambda s: next((r["file"] for r in book.songs if r["file"] == s["title"] + ".mp3"), ""))})()
+    app.add_songs = lambda songs, name, none="", **more: app.queued.append((name, [s["title"] for s in songs]))
+    c = copylists.Copied(app, x)
+    return c, book, app, x
+
+
+def _spot(*titles):
+    return [{"id": (t + "0" * 22)[:22], "title": t, "artists": ["Ann"], "seconds": 100} for t in titles]
+
+
+@check("Copying a playlist from Spotify: same songs, same order; missing ones take their place later; your own changes stay")
+def _(root):
+    c, book, app, x = _copying(root, ["B", "D", "Mine"])
+    got = {"name": "Road trip", "link": "https://open.spotify.com/playlist/" + "A" * 22, "by": "Me", "cover": "", "songs": _spot("A", "B", "C", "D", "B")}
+    p, missing = c.make(got, c._finder())
+    expect((p["files"], [s["title"] for s in missing], c.about(p["id"])["missing"]), (["B.mp3", "D.mp3"], ["A", "C"], 2), "what's here, in order")
+    book.save_list(p["name"], ["B.mp3", "Mine.mp3", "D.mp3"], ident=p["id"])
+    book.songs += [{"file": "A.mp3"}, {"file": "C.mp3"}]
+    c.settle()
+    for _ in range(100):
+        if not c.filling and not c.about(p["id"])["missing"]:
+            break
+        time.sleep(0.02)
+    expect(p["files"], ["A.mp3", "B.mp3", "C.mp3", "Mine.mp3", "D.mp3"], "each behind the one before it on Spotify; yours stays")
+    book.save_list(p["name"], ["A.mp3", "C.mp3", "Mine.mp3", "D.mp3"], ident=p["id"])
+    c.lists[p["id"]]["keep"] = True
+    c.synced(got["link"], _spot("A", "B", "C"))
+    expect(p["files"], ["A.mp3", "C.mp3", "Mine.mp3"], "gone on Spotify goes here; what you took out doesn't come back")
+    expect(c.make(got, c._finder())[0] is p, True, "copied again: the same one, not a second")
+    c.follow({"A.mp3": "Ann/A.mp3"})
+    expect(c.lists[p["id"]]["placed"][_spot("A")[0]["id"]], "Ann/A.mp3", "a renamed song is still known")
+    expect((c.set_cover(p["id"], b"\xff\xd8\xff1"), c.set_cover(p["id"], b"<svg>"), c.set_cover("../x", b"\xff\xd8\xff1")), (True, False, False), "only pictures, only for playlists")
+    expect((c.about(p["id"])["cover"] > 0, c.cover(p["id"])), (True, b"\xff\xd8\xff1"), "its picture")
+    import copylists
+    expect(copylists.Copied(app, x).about(p["id"])["spotify"], True, "still known the next time")
+    book.rename_list(p, "Trip")
+    expect(sorted(f.name for f in (Path(root) / "Music" / "_Playlists").iterdir()), ["Trip.m3u8"], "renamed, its file too")
+    c.forget(p["id"])
+    expect((x.gone, c.cover(p["id"]), c.lists), ([got["link"]], None, {}), "removed: not followed any more")
+
+
+@check("Copying playlists: several at once, from links and from Spotify's data file, each with its own number")
+def _(root):
+    import zipfile
+
+    import copylists
+    c, book, app, x = _copying(root, ["B"])
+    data = {"playlists": [{"name": n, "items": [{"track": {"trackName": t["title"], "artistName": "Ann", "trackUri": "spotify:track:" + t["id"]}} for t in _spot("A", "B")] + [{"track": None, "episode": {}}]} for n in ("One", "Two")] + [{"name": "Empty", "items": []}]}
+    pack = Path(root) / "my_spotify_data.zip"
+    with zipfile.ZipFile(pack, "w") as z:
+        z.writestr("Spotify Account Data/Playlist1.json", json.dumps(data))
+        z.writestr("Spotify Account Data/YourLibrary.json", json.dumps({"tracks": [{"artist": "Ann", "track": "B", "uri": "spotify:track:" + _spot("B")[0]["id"]}]}))
+        z.writestr("Spotify Account Data/Userdata.json", "{}")
+    r = c.open_file(pack)
+    expect([(p["name"], p["count"], p["have"]) for p in r["lists"]], [("Liked Songs", 1, 1), ("One", 2, 1), ("Two", 2, 1)], "what's in it")
+    x.getting = type("G", (), {"looked": {}, "_read": lambda self, link, kind: {"name": "Linked", "link": link, "by": "Me", "cover": "", "songs": _spot("B", "C"), "when": time.time()}})()
+    expect(c.start(["nonsense"], False, False), "Tick a playlist first.", "nothing ticked")
+    link = "https://open.spotify.com/playlist/" + "Z" * 22
+    c.start([p["key"] for p in r["lists"]] + [link, "file:99"], True, True)
+    for _ in range(200):
+        if c.state["status"] == "idle":
+            break
+        time.sleep(0.02)
+    expect([p["name"] for p in book.lists], ["Liked Songs", "One", "Two", "Linked"], "all made")
+    expect(len({p["id"] for p in book.lists}), 4, "each has its own number")
+    expect(app.queued, [("One", ["A"]), ("Two", ["A"]), ("Linked", ["C"])], "the missing songs are on their way")
+    expect(x.follows, [(link, [s["id"] for s in _spot("B", "C")])], "only a link can be kept the same")
+    expect("Copied 4 playlists." in c.state["told"] and "One couldn't be read." in c.state["told"], True, c.state["told"])
+    bad = Path(root) / "bad.zip"
+    bad.write_bytes(b"no")
+    try:
+        copylists.lists_in_file(bad)
+        raise AssertionError("took it")
+    except copylists.organizer._Plain:
+        pass
 
 
 @check("Following a playlist: songs added to it later are queued, once; ones you have are skipped")
@@ -5048,6 +5145,156 @@ def _(root):
     app.more.getting.know_covers([{"id": "r1", "cover": pic, "missing": [{"id": "a" * 22}]}, {"id": "r2", "cover": pic, "missing": [{"id": "b" * 22}]}], {"r1"})
     rows = {r["id"][0]: r["cover"] for r in app.more.getting.songs(item["id"])["rows"]}
     expect((rows["a"], rows["b"] != pic), (pic, True), "only the covers of what was added")
+
+
+# ---- working with a song's sound, and Discord ----------------------------------------------------------
+
+@check("The key of a song: made-up chords in all 24 keys are told apart, and silence has none")
+def _(root):
+    import array
+    import math
+    import tempo
+    rate, right = tempo.RATE, 0
+    def chord(root_, minor):
+        notes, n = [48 + root_, 60 + root_, 63 + root_ + (not minor), 67 + root_, 72 + root_], rate
+        steps = [2 * math.pi * 440 * 2 ** ((k - 69) / 12) / rate for k in notes]
+        return [sum(math.sin(s * i) + .4 * math.sin(2 * s * i) for s in steps) * math.exp(-i / n) * .1 for i in range(n)]
+    known = {}
+    for root_ in range(12):
+        for minor in (0, 1):
+            x = []
+            for step, m in ([(0, 0), (5, 0), (7, 0), (0, 0)] if not minor else [(0, 1), (5, 1), (7, 0), (0, 1)]) * 2:
+                key = ((root_ + step) % 12, m)
+                known[key] = known.get(key) or chord(*key)
+                x += known[key]
+            raw = array.array("f", x)
+            if sys.byteorder != "little":
+                raw.byteswap()
+            right += tempo.key(raw.tobytes()) == root_ + 12 * minor
+    expect(right >= 22, True, "keys that were told right: %d of 24" % right)
+    expect(tempo.key(bytes(rate * 4 * 20)), -1, "silence")
+
+
+@check("A song's parts, clips and joins: names are safe, they never land in your library, and odd wishes are turned down")
+def _(root):
+    import studio
+    root = Path(root)
+    expect(studio.tidy_name('AC/DC: "Live?" <1>\n. '), "AC DC Live 1", "a name for a folder")
+    expect([studio.number(v, 0, 10) for v in (3, "4.5", -1, 11, "x", None, float("nan"), float("inf"))], [3.0, 4.5, None, None, None, None, None, None], "numbers")
+    class Book:
+        place = root / "Music"
+        def library(self): return str(self.place)
+    class Extras:
+        folder, book, engines = root, Book(), root / "engines"
+        changed = staticmethod(lambda: None)
+    class App:
+        import threading
+        lock = threading.RLock()
+    real = Path.home
+    Path.home = staticmethod(lambda: root)
+    try:
+        s = studio.Studio(App(), Extras())
+        (root / "Music").mkdir()
+        expect(s.home("splits"), root / "Nightsung splits", "when your library is the Music folder")
+        Book.place = root / "Other" / "Library"
+        expect(s.home("splits"), root / "Music" / "Nightsung splits", "when it's somewhere else")
+        Book.place = root
+        expect(s.home("clips"), root / "Nightsung clips", "when the library holds everything")
+    finally:
+        Path.home = real
+    out = root / "made" / "Song"
+    out.mkdir(parents=True)
+    (out / "Voice.wav").write_bytes(b"x")
+    s.made["a.mp3"] = str(out)
+    s.follow({"a.mp3": "b/a.mp3"})
+    expect((list(s.parts("b/a.mp3")), s.parts("a.mp3"), studio.Studio(App(), Extras()).made), (["Voice"], {}, {"b/a.mp3": str(out)}), "the parts follow the song")
+    (out / "Voice.wav").unlink()
+    expect(s.parts("b/a.mp3"), {}, "parts that were thrown away")
+    expect(s.missing(True) > s.missing(False) > 60, True, "what has to be fetched")
+
+
+@check("Discord: only when it's on, only what's playing, and it's cleared when the music stops or the app closes")
+def _(root):
+    import presence
+    sent = []
+    class Pipe:
+        def __init__(self, app_id):
+            if app_id == "0":
+                raise ConnectionRefusedError("no")
+            sent.append("hello " + app_id)
+        def ask(self, code, data): sent.append(data["args"]["activity"])
+        def close(self): sent.append("bye")
+    class App:
+        have = {"discord": False, "discord_id": "123"}
+        def option(self, name): return self.have[name]
+    now = {"title": "Song", "artist": "Band", "album": "X", "at": 10, "long": 200, "since": 1000.0}
+    shown = presence.activity(now)
+    expect((shown["type"], shown["details"], shown["state"], shown["timestamps"]), (2, "Song", "Band", {"start": 990000, "end": 1190000}), "what's shown")
+    expect(len(presence.activity(dict(now, title="A", album="Z", artist=""))["details"]) >= 2, True, "Discord wants two letters")
+    kept = presence.Pipe, presence.REST, presence.APP_ID
+    presence.Pipe, presence.REST, presence.APP_ID = Pipe, .01, ""
+    def until(what):
+        for _ in range(300):
+            if what():
+                return True
+            time.sleep(.01)
+        return False
+    try:
+        p = presence.Presence(App(), lambda: None)
+        p.set(now)
+        time.sleep(.05)
+        expect((sent, p.thread), ([], None), "while it's off, nothing goes out")
+        App.have["discord"] = True
+        p.set(now)
+        expect(until(lambda: len(sent) == 2) and sent[0] == "hello 123" and sent[1]["details"] == "Song", True, "a song starts")
+        p.set(None)
+        expect(until(lambda: len(sent) == 3) and sent[2] is None, True, "paused")
+        p.set(now)
+        expect(until(lambda: len(sent) == 4), True, "and on again")
+        p.close()
+        expect((sent[-2:], p.thread.is_alive()), ([None, "bye"], False), "the app closes")
+        App.have["discord_id"] = "0"
+        q = presence.Presence(App(), lambda: None)
+        q.set(now)
+        expect(until(lambda: "application ID" in q.told), True, "a wrong number is said")
+    finally:
+        presence.Pipe, presence.REST, presence.APP_ID = kept
+    if sys.platform != "win32":                      # the real connection, with a stand-in for Discord
+        import socket, struct, tempfile, threading
+        with tempfile.TemporaryDirectory() as short:
+            place, got = os.environ.get("XDG_RUNTIME_DIR"), []
+            os.environ["XDG_RUNTIME_DIR"] = short
+            server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            server.bind(short + "/discord-ipc-0"), server.listen(1)
+            def serve():
+                c, _ = server.accept()
+                for answer in ({"evt": "READY"}, {"evt": None}):
+                    code, size = struct.unpack("<II", c.recv(8))
+                    got.append((code, json.loads(c.recv(size))))
+                    body = json.dumps(answer).encode()
+                    c.sendall(struct.pack("<II", 1, len(body)) + body)
+                c.close()
+            threading.Thread(target=serve, daemon=True).start()
+            pipe = presence.Pipe("42")
+            pipe.ask(1, {"cmd": "SET_ACTIVITY"})
+            pipe.close(), server.close()
+            os.environ.pop("XDG_RUNTIME_DIR") if place is None else os.environ.update(XDG_RUNTIME_DIR=place)
+            expect(got, [(0, {"v": 1, "client_id": "42"}), (1, {"cmd": "SET_ACTIVITY"})], "what Discord hears")
+
+
+@check("The mini player and the piece that joins two songs: the page is there, and only your own page may ask for sound")
+def _(root):
+    here = Path(md.__file__).resolve().parent
+    mini, listen = (here / "mini.html").read_text(encoding="utf-8"), (here / "listen.js").read_text(encoding="utf-8")
+    rust = (here / "desktop" / "src" / "main.rs")
+    asked = set(re.findall(r'app\("(mini[a-z-]*)"\)', mini)) | set(re.findall(r'/nightsung/(mini[a-z-]*)"', listen))
+    expect(asked, {"mini", "mini-app", "mini-close", "mini-move"}, "what the page asks the window for")
+    if rust.is_file():
+        code = rust.read_text(encoding="utf-8")
+        expect([a for a in asked if '"%s" =>' % a not in code], [], "asked for, and the window doesn't know it")
+    expect(set(re.findall(r'ask\("(\w+)"', mini)) - set(re.findall(r'm\.do === "(\w+)"', listen)) - {"here"}, set(), "what the mini player asks the app for")
+    code = Path(md.__file__).read_text(encoding="utf-8")
+    expect('path in ("/api/join", "/api/part")' in code and "self._token() != APP.token or not self._is_token" in code, True, "a phone or another page gets no sound there")
 
 
 @check("None of these checks asked a real site whether the internet is there")

@@ -22,6 +22,8 @@ These aren't in the setup, the zip or this repository. The app gets them from th
 | **Lyric sync** | [faster-whisper](https://github.com/SYSTRAN/faster-whisper) and what it needs: CTranslate2, ONNX Runtime, NumPy, PyAV, tokenizers and others | MIT, Apache-2.0, BSD-3-Clause, MPL-2.0 |
 | | The speech model [faster-whisper-small](https://huggingface.co/Systran/faster-whisper-small) | MIT |
 | | The voice model UVR-MDX-NET-Voc_FT, by [Ultimate Vocal Remover](https://github.com/Anjok07/ultimatevocalremovergui) and its developers | MIT, with credit to them |
+| **Split into parts** | [ONNX Runtime](https://github.com/microsoft/onnxruntime) and [NumPy](https://numpy.org), when lyric sync hasn't brought them already | MIT, BSD-3-Clause |
+| | The same voice model, and the models kuielab_a_drums and kuielab_a_bass by [KUIELab](https://github.com/kuielab/mdx-net), from Ultimate Vocal Remover's collection | MIT |
 
 ## From the internet while it runs
 

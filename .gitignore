@@ -6,6 +6,8 @@
 *.img
 found_covers/
 launch_covers.jpg
+copied.json
+list_covers/
 soundcloud_got.txt
 .running.json
 *.tmp

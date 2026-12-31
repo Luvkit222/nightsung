@@ -40,6 +40,9 @@ import scdl_get
 import smart
 import songbook
 import swapper
+import studio
+import presence
+import copylists
 import sweep
 import tagger
 import all_words
@@ -111,6 +114,8 @@ class Extras(latest.Latest, newest.Newest):
         self.sync_queue, self.sync_proc, self.sync_tried, self.sync_made = [], None, set(), None
         self.kill = kill
         self.tempos = tempo.Tempos(app, self)
+        self.studio, self.presence = studio.Studio(app, self), presence.Presence(app, app.changed)
+        self.copied = copylists.Copied(app, self)
         self.rhythms, self.wordtimes = rhythm.Rhythms(self), wordtimes.WordTimes(self)
         self.all_words = all_words.AllWords(app, self)
         self.start_latest()
@@ -130,6 +135,8 @@ class Extras(latest.Latest, newest.Newest):
             self.latest_follow(moved)
             self.newest_follow(moved)
             self.tempos.follow(moved)
+            self.studio.follow(moved)
+            self.copied.follow(moved)
             self.all_words.follow(moved)
 
         self.cleanup.after = after
@@ -218,7 +225,7 @@ class Extras(latest.Latest, newest.Newest):
     def snapshot(self):
         return {"v": 6, "assist": self.assistant.snapshot(), "cloud": self.cloud.snapshot(), "elsewhere": self.elsewhere.snapshot(), "scdl": self.scdl.snapshot(), "cast": self.casting.snapshot(), "update": self.updater.snapshot(),"new": self.new.snapshot(), "find": self.finder.snapshot(), "getting": self.getting.snapshot(), "hint": self.hints.now, "ai": self.ai.snapshot(), "smart": self.smart.snapshot(), "sweep": self.sweep.snapshot(),
                 "checkup": self.checkup.snapshot(), "lost": self.lost.snapshot(), "sound": dict(self.sound_state),
-                "sync": dict(self.sync, ready=self.sync_ready, waiting=len(self.sync_queue)), "exact": self.wordtimes.snapshot(), "tempo": self.tempos.snapshot(), "allwords": self.all_words.snapshot(), **self.latest_snapshot(), **self.newest_snapshot()}
+                "sync": dict(self.sync, ready=self.sync_ready, waiting=len(self.sync_queue)), "exact": self.wordtimes.snapshot(), "tempo": self.tempos.snapshot(), "studio": self.studio.snapshot(), "copied": self.copied.snapshot(), "discord": self.presence.snapshot(), "allwords": self.all_words.snapshot(), **self.latest_snapshot(), **self.newest_snapshot()}
 
     def close(self):
         self.closing = self.sweep.stopping = self.checkup.stopping = self.new.stopping = self.cloud.stopping = self.elsewhere.stopping = True
@@ -231,6 +238,8 @@ class Extras(latest.Latest, newest.Newest):
         self.smart.close()
         self.ai.stop()
         self.tempos.stop()
+        self.studio.stop()
+        self.presence.close()
         self.wordtimes.stop()
         self.all_words.close()
         self.do_sync_stop({})
@@ -642,7 +651,63 @@ class Extras(latest.Latest, newest.Newest):
     # ---- each song's tempo ---------------------------------------------------------------------
     def do_tempo_all(self, data):
         """Every tempo worked out so far: {file: beats a minute}."""
-        return {"tempos": self.tempos.all(), **self.tempos.snapshot()}
+        return {"tempos": self.tempos.all(), "keys": self.tempos.all_keys(), **self.tempos.snapshot()}
+
+    # ---- the parts of a song, and pieces of it (studio.py) ----------------------------------------
+    def _one(self, data):
+        file = str(data.get("file") or "")
+        song, path = self._song(file), self.book.path(file)
+        if not path:
+            raise Plain("That song isn't there any more.")
+        return file, song, path
+
+    def do_studio_parts(self, data):
+        """Which parts of this song are ready, and what the split would have to fetch first."""
+        file = str(data.get("file") or "")
+        return {"parts": list(self.studio.parts(file)), "need": [self.studio.missing(False), self.studio.missing(True)]}
+
+    def do_studio_split(self, data):
+        file, song, path = self._one(data)
+        said = self.studio.start(file, song, path, data.get("four") is True)
+        if said:
+            raise Plain(said)
+
+    def do_studio_stop(self, data):
+        self.studio.stop()
+
+    def do_studio_open(self, data):
+        """Shows the folder with the parts of a song, or with the clips."""
+        parts = self.studio.parts(str(data.get("file") or ""))
+        home = next(iter(parts.values())).parent if parts else self.studio.home("clips")
+        if not home.is_dir():
+            raise Plain("That folder isn't there any more.")
+        os.startfile(str(home))
+
+    def do_studio_shape(self, data):
+        _, _, path = self._one(data)
+        found = self.studio.shape(path)
+        if not found:
+            raise Plain("This song couldn't be read.")
+        return found
+
+    def do_studio_clip(self, data):
+        _, song, path = self._one(data)
+        start, end = studio.number(data.get("start"), 0, 86400), studio.number(data.get("end"), 0, 86400)
+        kind, speed = str(data.get("kind") or "mp3"), studio.number(data.get("speed") or 1, .5, 2)
+        if start is None or end is None or speed is None or end - start < .5 or kind not in studio.Studio.KINDS:
+            raise Plain("Choose at least half a second.")
+        if kind == "m4r" and (end - start) / speed > 40:
+            raise Plain("A ringtone can be 40 seconds at most.")
+        made = self.studio.clip(path, song, start, end, kind, speed, data.get("soft") is True)
+        if not made:
+            raise Plain("The clip couldn't be saved.")
+        return {"name": made.name, "folder": str(made.parent)}
+
+    # ---- the song in your Discord status (presence.py) ---------------------------------------------
+    def do_discord_now(self, data):
+        song = self.book.find(str(data.get("file") or ""))
+        at, long = studio.number(data.get("at") or 0, 0, 86400), studio.number(data.get("long") or 0, 0, 86400)
+        self.presence.set({"title": song.get("title") or "", "artist": song.get("artist") or "", "album": song.get("album") or "", "at": at or 0, "long": long or 0, "since": time.time()} if song else None)
 
     # ---- lyrics for everything ------------------------------------------------------------------
     def do_allwords_start(self, data):
@@ -1624,15 +1689,66 @@ class Extras(latest.Latest, newest.Newest):
 
     # ---- playlists -----------------------------------------------------------------------------------------------------------
     def do_lists(self, data):
+        self.copied.settle()
         with self.lock:
-            return {"lists": [{"id": p["id"], "name": p["name"], "files": p["files"], "when": p.get("when") or ""} for p in self.book.lists]}
+            return {"lists": [{"id": p["id"], "name": p["name"], "files": p["files"], "when": p.get("when") or "", **self.copied.about(p["id"])} for p in self.book.lists]}
+
+    # playlists copied from Spotify (copylists.py)
+    def do_copy_look(self, data):
+        return self.copied.look(data.get("link"))
+
+    def do_copy_file(self, data):
+        return self.copied.choose_file()
+
+    def do_copy_make(self, data):
+        said = self.copied.start(list(data.get("keys") or []), data.get("get") is True, data.get("keep") is True)
+        if said:
+            raise Plain(said)
+
+    def do_copy_missing(self, data):
+        return {"rows": [{"title": s["title"], "by": ", ".join(s["artists"])} for s in self.copied.missing(str(data.get("id") or ""))]}
+
+    def do_copy_get(self, data):
+        p = self.book.playlist(str(data.get("id") or ""))
+        if not p:
+            raise Plain("That playlist isn't there any more.")
+        return self.app.add_songs(self.copied.missing(p["id"]), p["name"], "Nothing is missing from it.")
+
+    def do_lists_rename(self, data):
+        p, name = self.book.playlist(str(data.get("id") or "")), library_sorter.safe_name(str(data.get("name") or "").strip())[:100]
+        if not p or not name:
+            return False, "Give it a name." if p else "That playlist isn't there any more."
+        with self.lock:
+            if any(x is not p and x["name"].casefold() == name.casefold() for x in self.book.lists):
+                return False, "You have a playlist with that name already."
+        self.book.rename_list(p, name)
+        self.changed()
+        return True, "It's called “%s” now." % name
+
+    def do_lists_cover(self, data):
+        """A picture of its own for a playlist; without one it shows the covers of its songs."""
+        picture = b""
+        if data.get("picture"):
+            try:
+                picture = base64.b64decode(str(data["picture"]).partition(",")[2], validate=True)
+            except ValueError:
+                picture = b"?"
+        ident = str(data.get("id") or "")
+        if not self.book.playlist(ident) or not self.copied.set_cover(ident, picture):
+            return False, "Choose a JPG or PNG picture."
+        self.changed()
+        return True, "The playlist has a new cover." if picture else "It shows the covers of its songs again."
 
     def do_lists_save(self, data):
         p, why = self.book.save_list(str(data.get("name") or ""), [f for f in self._files(data) if self.book.find(f)])
         return not why, why or "Saved as “%s”. Any music player can open it." % p["name"]
 
     def do_lists_forget(self, data):
-        return self.book.forget_list(str(data.get("id") or ""))
+        ident = str(data.get("id") or "")
+        done = self.book.forget_list(ident)
+        if done[0]:
+            self.copied.forget(ident)
+        return done
 
     def do_lists_copy(self, data):
         """A playlist on this PC for each of your Spotify playlists, with the songs you have."""

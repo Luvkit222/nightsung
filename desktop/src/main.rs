@@ -5,6 +5,7 @@
 // (or start it), then show the engine's page in this window.
 #![cfg_attr(not(test), windows_subsystem = "windows")]
 
+mod mini;
 mod ready;
 mod visit;
 
@@ -287,6 +288,10 @@ fn asked(app: &AppHandle, url: &Url, port: u16) -> bool {
         "youtube-again" => visit::done(&app, true),
         "youtube-forget" => visit::forget(&app),
         "toast" => ready::show(&app, port, &url),
+        "mini" => mini::open(&app, port),
+        "mini-move" => mini::drag(&app),
+        "mini-close" => mini::close(&app),
+        "mini-app" => focus_main(&app),
         _ => {}
     });
     true
@@ -348,7 +353,7 @@ fn main() {
                     false
                 })
                 // the page can tell that it's in this window, and gets to see what's dropped on it
-                .initialization_script("window.NIGHTSUNG_WINDOW = true;")
+                .initialization_script("window.NIGHTSUNG_WINDOW = 2;")
                 .initialization_script(launch)
                 .disable_drag_drop_handler()
                 .on_new_window(move |url, _features| {

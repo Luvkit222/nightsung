@@ -25,10 +25,11 @@
   const QUAD = "attribute vec2 a; varying vec2 v; void main() { v = a; gl_Position = vec4(a, 0., 1.); }";
   const HEAD = `precision highp float; uniform vec2 res; uniform float t, k, d; uniform vec3 eye; uniform mat3 cam;
     float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+    uniform float bass, middle, high, live;
     float stars(vec3 q) { vec3 n = abs(q); vec2 s = n.x > n.y && n.x > n.z ? q.yz / n.x : n.y > n.z ? q.xz / n.y : q.xy / n.z;
       s *= 34.; vec2 c = floor(s); float h = hash(c + floor(q.xy * 1.01)); return smoothstep(.965, 1., h) * exp(-dot(fract(s) - .5, fract(s) - .5) * 34.); }`;
   // The mesh drawings share this: from a place in the world to a place on the screen.
-  const SEE = `uniform vec3 eye; uniform mat3 cam; uniform vec2 res; uniform float t, k, d;
+  const SEE = `uniform vec3 eye; uniform mat3 cam; uniform vec2 res; uniform float t, k, d, bass, middle, high, live;
     vec4 see(vec3 p) { vec3 q = (p - eye) * cam; return vec4(q.x * 1.6 * min(1., res.y / res.x) * max(1., res.x / res.y * .0 + 1.), q.y * 1.6 * min(1., res.y / res.x) * res.x / res.y, q.z * 1.004 - .1, q.z); }`;
 
   // Light bends around the hole: each ray is followed step by step, and the glowing disk is seen from above, below and behind.
@@ -48,10 +49,10 @@
           vec3 c = mix(p, q, p.y / (p.y - q.y)); float R = length(c.xz);
           if (R > 2.1 && R < 8.6) {
             float a = atan(c.z, c.x), w = t * 5. / pow(R, 1.5);
-            float bands = .55 + .25 * sin(R * 9. + sin(a * 2. - w * 2.) * 1.2) + .2 * sin(R * 23. + a * 3. - w * 3.) + .16 * sin(R * 51. - a * 2. + w * 2.);
+            float bands = .55 + .25 * sin(R * 9. + sin(a * 2. - w * 2.) * 1.2) + .2 * sin(R * 23. + a * 3. - w * 3.) + (.16 + high * .5) * sin(R * 51. - a * 2. + w * 2.);
             float lit = bands * smoothstep(2.1, 2.7, R) * pow(1. - smoothstep(2.6, 8.6, R), 1.35) * smoothstep(8.8, 8., R + (1. - k) * 7.5);
             vec3 way = normalize(vec3(-c.z, 0., c.x));
-            float near = 1. + .62 * dot(way, -normalize(sky)); lit *= near * near * near;                  // the side that comes towards you is brighter
+            lit *= 1. + bass * 1.3 * smoothstep(5.4, 2.4, R) + middle * .8 * smoothstep(2.6, 6., R); float near = 1. + .62 * dot(way, -normalize(sky)); lit *= near * near * near;                  // the side that comes towards you is brighter
             col += left * lit * 1.9 * mix(vec3(1., .34, .07), vec3(1., .86, .64), clamp(lit * .9 + (3.4 - R) * .32, 0., 1.));
             left *= 1. - clamp(lit * .85, 0., .8);
           }
@@ -77,20 +78,20 @@
         float groove = .5 + .5 * sin(R * 420.), gap = smoothstep(.006, .0, abs(R - .55)) + smoothstep(.006, .0, abs(R - .74)) + smoothstep(.006, .0, abs(R - .88));
         for (int i = 0; i < 3; i++) {
           float f = float(i); vec3 lamp = normalize(vec3(sin(f * 2.1 + t * .5) * 1.6, 1.5 + f * .2, cos(f * 2.1 + t * .5) * 1.6 - .4)), h = normalize(lamp - dir);
-          float x = dot(h, along), shine = exp(-x * x * 90.) * (.55 + .45 * groove) + exp(-x * x * 900.) * .7;
+          float x = dot(h, along), shine = exp(-x * x * 90.) * (.55 + .45 * groove) * (1. + middle * 1.4 * step(.5, fract(R * 9. - t * .6))) + exp(-x * x * 900.) * .7;
           disk += shine * (i == 0 ? vec3(1., .62, .30) : i == 1 ? vec3(.80, .74, 1.) * .5 : vec3(1., .40, .20) * .55) * smoothstep(.36, .42, R) * (1. - gap * .7);
           disk += pow(max(0., dot(h, side)), 160.) * .35;
         }
         disk += vec3(1., .75, .5) * smoothstep(soft * 3. + .008, 0., abs(R - .992)) * .28;
         float label = 1. - smoothstep(.36 - soft, .36 + soft, R);
-        vec3 tag = vec3(.05, .024, .016) + vec3(1., .42, .10) * exp(-abs(R - .205) * 26.) * .8 + vec3(1., .86, .62) * smoothstep(.016 + soft, .0, abs(R - .2)) * 1.3;
+        vec3 tag = vec3(.05, .024, .016) + vec3(1., .42, .10) * exp(-abs(R - .205) * 26.) * .8 + vec3(1., .86, .62) * smoothstep(.016 + soft, .0, abs(R - .2)) * (1.3 + bass * 1.5);
         tag += vec3(1., .6, .25) * smoothstep(.02, .0, abs(length(q * vec2(1., 3.6) * mat2(cos(a), -sin(a), sin(a), cos(a))) - .33)) * .8 * step(.19, R);
         tag *= smoothstep(.185 - soft, .195 + soft, R);
         disk = mix(disk, tag, label);
         col = mix(col, disk, in_);
         float beat = max(0., t - 1.55), wave = 0.;                                      // it lands: rings of sound run out from under it
         for (int i = 0; i < 4; i++) { float w = beat * 1.5 - float(i) * .55; wave += smoothstep(.06, .0, abs(R - 1. - w)) * exp(-w * 1.3) * step(0., w); }
-        col += (1. - in_) * vec3(1., .5, .2) * (wave * .5 + exp(-(R - 1.) * 5.) * .16 * k);
+        col += (1. - in_) * vec3(1., .5, .2) * (wave * .5 + exp(-(R - 1.) * 5.) * (.16 + bass * .9) * k + live * high * .5 * smoothstep(.04, .0, abs(fract((R - 1.) * 2.4 - t * .8) - .5)) * exp(-(R - 1.) * 3.));
       }
       col *= 1. - smoothstep(.7, 1., d);
       gl_FragColor = vec4(1. - exp(-col * 1.5), 1.);
@@ -102,16 +103,17 @@
       vec2 uv = v * res / max(res.x, res.y); vec3 dir = normalize(cam * vec3(uv, 1.6)), to = normalize(sun - eye);
       vec3 col = stars(dir) * vec3(.8, .86, 1.) * .8 * (dot(low, low) > .001 ? smoothstep(.02, .12, dir.y) : 1.) + low * exp(-max(0., dir.y) * 6.) * step(.001, dot(low, low));
       float away = acos(clamp(dot(dir, to), -1., 1.)) / big;
-      col += vec3(1., .36, .08) * exp(-max(0., away - 1.) * 2.1) * .55 + vec3(1., .80, .52) * exp(-abs(away - 1.06) * 17.) * 1.7;
+      col += vec3(1., .36, .08) * exp(-max(0., away - 1.) * (2.1 - bass * .9)) * (.55 + bass * .6) + vec3(1., .80, .52) * exp(-abs(away - 1.06) * 17.) * (1.7 + bass * 1.2);
       col *= smoothstep(.96, 1.02, away) * k * (1. - smoothstep(.72, 1., d));
       gl_FragColor = vec4(1. - exp(-col * 1.3), 1.);
     }`;
 
-  const TOWER_V = SEE + `attribute vec3 a; attribute vec4 b; varying vec3 face; varying vec3 where_; varying float tall;
-    float beat(vec2 c, float s) { return .5 + .5 * sin(c.x * 1.7 + s * 2.3 + sin(c.y * .9 + s * 1.3) * 1.8); }
+  const TOWER_V = SEE + `uniform float spec[24]; attribute vec3 a; attribute vec4 b; varying vec3 face; varying vec3 where_; varying float tall;
+    float sway(vec2 c, float s) { return .5 + .5 * sin(c.x * 1.7 + s * 2.3 + sin(c.y * .9 + s * 1.3) * 1.8); }
     void main() {
       float row = b.y + floor(eye.z / 1.5), side = abs(b.x);
-      float s = t * 1.7, h = .35 + (.6 + min(4.6, side * .62)) * pow(beat(vec2(b.x, row), s), 2.) * (.55 + .45 * abs(sin(t * 3.1 + b.z * .4)));
+      float s = t * 1.7, h = .35 + (.6 + min(4.6, side * .62)) * pow(sway(vec2(b.x, row), s), 2.) * (.55 + .45 * abs(sin(t * 3.1 + b.z * .4)));
+      if (live > .5) { float own = fract(sin(dot(vec2(abs(b.x), row), vec2(3.7, 17.3))) * 917.3); h = .3 + spec[int(mod(floor(side * 1.6 + own * 5.), 24.))] * (1.6 + min(4.8, side * .7)) * (.6 + own * .6); }
       h *= smoothstep(0., .55, k * 1.75 - b.y * .022);
       vec3 p = vec3(b.x * 1.5 + a.x * .52, a.y * h, row * 1.5 + a.z * .52);
       tall = h; where_ = vec3(a.x, a.y * h, a.z); face = vec3(b.w, p.z - eye.z, fract(sin(dot(vec2(b.x, row), vec2(12.9, 78.2))) * 43758.5)); gl_Position = see(p);
@@ -146,14 +148,14 @@
     void main() {
       float own = clamp((k * 1.55 - b.x * .55), 0., 1.), go = own * own * (3. - 2. * own), spin = t * .55 + (1. - go) * (3. + b.y * 5.);
       float s = sin(spin), c = cos(spin), away = 5. + b.z * 16.;
-      vec3 home = a.xyz; float w = a.w > .5 ? t * (1.1 + b.y * .5) : 0.; home.xz = mat2(cos(w), sin(w), -sin(w), cos(w)) * home.xz;
+      vec3 home = a.xyz; float w = a.w > .5 ? t * (1.1 + b.y * .5) : 0.; home.xz = mat2(cos(w), sin(w), -sin(w), cos(w)) * home.xz; home *= a.w > .5 ? 1. + middle * .5 * b.y * b.y : 1. + bass * (.10 + b.y * b.y * b.y * .55); if (a.w > .5) home.y += high * .55 * (b.w - .5) * b.y;
       float tip = -.30, tl = .34; if (a.w > .5) { home.yz = mat2(cos(tl), sin(tl), -sin(tl), cos(tl)) * home.yz; home.xy = mat2(cos(tip), sin(tip), -sin(tip), cos(tip)) * home.xy; }
       vec3 far = vec3(c * away, (b.w - .5) * 7. * (1. - b.z * .4), s * away);
       vec3 p = mix(far, home, go); p.xz = mat2(cos((1. - go) * 1.6), sin((1. - go) * 1.6), -sin((1. - go) * 1.6), cos((1. - go) * 1.6)) * p.xz;
       p += normalize(home + (b.xyz - .5)) * d * d * (3. + b.y * 9.);
       p += (b.wzx - .5) * .05 * sin(t * 2. + b.y * 40.);
-      gl_Position = see(p); gl_PointSize = dots * (.6 + b.y * b.y * 2.2) / max(.4, gl_Position.w);
-      lit = (.35 + .65 * go) * smoothstep(0., .12, k) * (.75 + .25 * sin(t * 5. + b.x * 60.)) * (1. - smoothstep(.75, 1., d));
+      gl_Position = see(p); gl_PointSize = dots * (1. + bass * .35) * (.6 + b.y * b.y * 2.2) / max(.4, gl_Position.w);
+      lit = (.35 + .65 * go) * smoothstep(0., .12, k) * (.75 + .25 * sin(t * 5. + b.x * 60.)) * (1. + (a.w > .5 ? middle : bass) * .9) * (1. - smoothstep(.75, 1., d));
       tint = a.w > .5 ? mix(vec3(1., .42, .12), vec3(1., .80, .52), b.z) : mix(vec3(1., .74, .44), vec3(1., .97, .92), b.y);
       tint = mix(mix(vec3(.55, .62, 1.), vec3(.86, .52, 1.), b.x), tint, go);
     }`;
@@ -161,15 +163,15 @@
 
   const COVER_V = SEE + `attribute vec2 a; attribute vec4 b; uniform float run; varying vec2 spot, tile; varying float far;
     void main() {
-      float z = mod(b.y - run, 44.) - 2., turn = b.x + z * .035 + t * .10 + (1. - k) * 1.6, r = 2.75 + b.w * .7;
+      float z = mod(b.y - run, 44.) - 2., hit = bass * (.5 + .5 * sin(b.y * .8 + b.x * 2.)) + high * step(.7, fract(b.z * .37)) * .7, turn = b.x + z * .035 + t * .10 + (1. - k) * 1.6, r = 2.75 + b.w * .7 - hit * .45;
       vec3 out_ = vec3(cos(turn), sin(turn), 0.), side = vec3(-out_.y, out_.x, 0.);
-      vec3 p = vec3(0., 0., eye.z + z) + out_ * r + side * a.x * .82 + vec3(0., 0., 1.) * a.y * .82 - out_ * abs(a.y) * .10;
+      vec3 p = vec3(0., 0., eye.z + z) + out_ * r + side * a.x * (.82 + hit * .22) + vec3(0., 0., 1.) * a.y * (.82 + hit * .22) - out_ * abs(a.y) * .10;
       spot = a; tile = vec2(mod(b.z, 4.), floor(b.z / 4.)); far = z; gl_Position = see(p);
     }`;
   const COVER_F = `precision highp float; varying vec2 spot, tile; varying float far; uniform sampler2D art; uniform float k, d;
     void main() {
       vec2 q = abs(spot) - .88; float edge = length(max(q, 0.)) - .10; if (edge > .02) discard;
-      vec3 col = texture2D(art, (tile + (vec2(-spot.y, spot.x) * .49 + .5)) / 4.).rgb;
+      vec3 col = texture2D(art, (tile + (vec2(spot.y, spot.x) * .49 + .5)) / 4.).rgb;
       col *= mix(1.12, .0, smoothstep(5., 38., far)) * smoothstep(-1., 1.5, far + 1.); col += vec3(1., .45, .15) * smoothstep(8., 34., far) * .22 * (1. - smoothstep(34., 42., far));
       gl_FragColor = vec4(col * smoothstep(0., .5, k) * (1. - smoothstep(.72, 1., d)), 1.);
     }`;
@@ -243,6 +245,7 @@
   const rx = a => { const c = Math.cos(a), s = Math.sin(a); return [1, 0, 0, 0, c, s, 0, -s, c]; }, rz = a => { const c = Math.cos(a), s = Math.sin(a); return [c, s, 0, -s, c, 0, 0, 0, 1]; }, ry = a => { const c = Math.cos(a), s = Math.sin(a); return [c, 0, -s, 0, 1, 0, s, 0, c]; };
 
   /** Draws on one canvas. draw(style, seconds, intro 0-1, dive 0-1) or door(style, open 0-1, seconds). Null when this PC can't. */
+  const STILL = new Float32Array(24);
   function painter(canvas, art) {
     const gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: true, depth: true, powerPreference: "high-performance", preserveDrawingBuffer: false });
     if (!gl) return null;
@@ -256,7 +259,7 @@
       SRC[name].forEach((src, i) => { const s = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); });
       names.forEach((n, i) => gl.bindAttribLocation(p, i, n)); gl.linkProgram(p);
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(name + ": " + (gl.getProgramInfoLog(p) || "") + gl.getAttachedShaders(p).map(s => gl.getShaderInfoLog(s) || "").join(" "));
-      const at = {}; for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) - 1; i >= 0; i--) { const n = gl.getActiveUniform(p, i).name; at[n] = gl.getUniformLocation(p, n); }
+      const at = {}; for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) - 1; i >= 0; i--) { const n = gl.getActiveUniform(p, i).name.replace("[0]", ""); at[n] = gl.getUniformLocation(p, n); }
       return programs[name] = { p, at };
     };
     const shape = name => {
@@ -268,7 +271,7 @@
     const use = (name, what, values, mode) => {
       const { p, at } = program(name), s = shape(what); gl.useProgram(p);
       names.forEach((n, i) => { if (s[n]) { gl.enableVertexAttribArray(i); gl.bindBuffer(gl.ARRAY_BUFFER, s[n].buf); gl.vertexAttribPointer(i, s[n].size, gl.FLOAT, false, 0, 0); } else gl.disableVertexAttribArray(i); });
-      for (const k in values) if (at[k]) { const v = values[k]; if (k === "kind" || k === "art") gl.uniform1i(at[k], v); else if (typeof v === "number") gl.uniform1f(at[k], v); else if (v.length === 9) gl.uniformMatrix3fv(at[k], false, v); else gl["uniform" + v.length + "fv"](at[k], v); }
+      for (const k in values) if (at[k]) { const v = values[k]; if (k === "kind" || k === "art") gl.uniform1i(at[k], v); else if (typeof v === "number") gl.uniform1f(at[k], v); else if (v.length === 24) gl.uniform1fv(at[k], v); else if (v.length === 9) gl.uniformMatrix3fv(at[k], false, v); else gl["uniform" + v.length + "fv"](at[k], v); }
       gl.drawArrays(mode === undefined ? gl.TRIANGLES : mode, 0, s.n);
     };
     const paper = () => {
@@ -280,7 +283,7 @@
     const start = () => { gl.viewport(0, 0, canvas.width, canvas.height); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.clearColor(.008, .008, .009, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); };
     const SCENES = {
       hole(b) {
-        const e = out(b.k), up = mix(1.25, .20, e) + Math.sin(b.t * .4) * .03, round = b.t * .22 - 1.2 * (1 - e), far = mix(mix(30, 13.5, e), 1.15, Math.pow(b.d, 1.6));
+        const e = out(b.k), up = mix(1.25, .20, e) + Math.sin(b.t * .4) * (.03 + b.live * .16), round = b.t * .22 - 1.2 * (1 - e), far = mix(mix(30, 13.5, e), 1.15, Math.pow(b.d, 1.6)) * (1 - b.bass * .07);
         const eye = [Math.cos(round) * Math.cos(up) * far, Math.sin(up) * far, Math.sin(round) * Math.cos(up) * far];
         use("hole", "quad", { ...b, k: both(b.k * 1.6), eye, cam: look(eye, [0, 0, 0], .28 * e) });
       },
@@ -292,12 +295,12 @@
       covers(b) {
         paper(); gl.bindTexture(gl.TEXTURE_2D, picture);
         const run = b.t * 5.2 - 9 * Math.pow(1 - out(b.k), 2) + 30 * Math.pow(b.d, 2.4), eye = [Math.sin(b.t * .7) * .35 * (1 - b.d), Math.cos(b.t * .55) * .25 * (1 - b.d), 0], cam = look(eye, [0, 0, 14], Math.sin(b.t * .5) * .16 + (1 - out(b.k)) * .9);
-        use("sky", "quad", { ...b, k: both(b.k * 1.5), eye, cam, sun: [0, 0, 44], big: .115 + 1.5 * Math.pow(b.d, 3), low: [0, 0, 0] });
+        use("sky", "quad", { ...b, k: both(b.k * 1.5), eye, cam, sun: [0, 0, 44], big: (.115 + 1.5 * Math.pow(b.d, 3)) * (1 + b.bass * .5), low: [0, 0, 0] });
         gl.enable(gl.DEPTH_TEST); use("cover", "covers", { ...b, eye, cam, run, art: 0 });
       },
       city(b) {
         const e = out(b.k), z = b.t * 3.4 + 26 * Math.pow(b.d, 2.2), eye = [Math.sin(b.t * .45) * .7 * (1 - b.d), mix(mix(8.5, 2.5, e), 3.1, b.d), z], cam = look(eye, [0, mix(mix(1.5, 3.0, e), 5.4, b.d), z + 12], Math.sin(b.t * .45) * .06 + (1 - e) * .25);
-        use("sky", "quad", { ...b, k: both(b.k * 1.5), eye, cam, sun: [0, eye[1] + 9.5, z + 60], big: .125 + 1.7 * Math.pow(b.d, 3), low: [.34, .12, .09] });
+        use("sky", "quad", { ...b, k: both(b.k * 1.5), eye, cam, sun: [0, eye[1] + 9.5, z + 60], big: (.125 + 1.7 * Math.pow(b.d, 3)) * (1 + b.bass * .13), low: [.34, .12, .09] });
         gl.enable(gl.DEPTH_TEST); use("tower", "towers", { ...b, eye, cam });
       },
       stars(b) {
@@ -309,14 +312,16 @@
         use("sky", "quad", { ...b, k: quick, eye, cam, sun: [0, 0, 0], big: Math.asin(Math.min(1, .82 / Math.max(.83, Math.hypot(...eye)))), low: [0, 0, 0] });
         gl.enable(gl.DEPTH_TEST);
         for (let i = 0; i < 5; i++) {
-          const go = (1 - e) * (5 + i * 2.1), sway = .20 * Math.sin(b.t * .8 + i * .9), pose = times(rz(-.30 + go * .8 + sway * .5), times(rx(.32 + go + sway), ry(b.t)));
-          use("ring", "torus", { ...b, k: quick, eye, cam, pose, wide: 1.28 + i * .25, fat: .030 + (i % 2) * .016, hot: i === 0 ? .75 : 0 });
+          const go = (1 - e) * (5 + i * 2.1), band = b.live ? b.spec[2 + i * 4] : 0, sway = .20 * Math.sin(b.t * .8 + i * .9) + band * .5 * (i % 2 ? 1 : -1), pose = times(rz(-.30 + go * .8 + sway * .5), times(rx(.32 + go + sway), ry(b.t)));
+          use("ring", "torus", { ...b, k: quick, eye, cam, pose, wide: 1.28 + i * .25 + band * .12, fat: .030 + (i % 2) * .016 + band * .02, hot: Math.max(i === 0 ? .75 : 0, band * 1.1 - .25) });
         }
       }
     };
     return {
       gl, canvas,
-      draw(style, t, k, d) { start(); (SCENES[style] || SCENES.hole)({ t, k, d, res: [canvas.width, canvas.height] }); },
+      /** `m`: the music, as { bass, middle, high, live: 1, spec: 24 numbers }, for visual.js. Without it nothing beats. */
+      draw(style, t, k, d, m) { start(); (SCENES[style] || SCENES.hole)({ bass: 0, middle: 0, high: 0, live: 0, spec: STILL, ...m, t, k, d, res: [canvas.width, canvas.height] }); },
+      art(from) { paper(); gl.bindTexture(gl.TEXTURE_2D, picture); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, from); gl.generateMipmap(gl.TEXTURE_2D); },
       door(style, o, t) { gl.viewport(0, 0, canvas.width, canvas.height); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); use("door", "quad", { res: [canvas.width, canvas.height], o, t, kind: Math.max(0, ["hole", "record", "covers", "city", "stars", "rings"].indexOf(style)) }); },
       ready(style) { ({ hole: ["hole"], record: ["record"], covers: ["sky", "cover"], city: ["sky", "tower"], stars: ["dust"], rings: ["sky", "ring"] }[style] || []).forEach(program); },
       done() { const x = gl.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); }

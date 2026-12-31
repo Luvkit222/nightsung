@@ -286,6 +286,34 @@ def names(artists):
     return [n for n in (a.get("name") or (a.get("profile") or {}).get("name") for a in items or []) if n]
 
 
+def profile(user):
+    """Somebody's public playlists: {"name", "lists": [{"link", "name", "by", "own", "cover"}]}."""
+    import urllib.parse
+    from spotapi.playlist import PublicPlaylist
+    client = PublicPlaylist("37i9dQZF1DXcBWIGoYBM5M").base.client          # any playlist: it's only for the way in
+    home = "https://spclient.wg.spotify.com/user-profile-view/v3/profile/" + urllib.parse.quote(user, safe="")
+    name, lists = "", []
+
+    def ask(address):
+        got = client.get(address, authenticate=True, headers={"Accept": "application/json"})
+        if got.status_code != 200 or not isinstance(got.response, dict):
+            raise RuntimeError("Spotify answered %s" % got.status_code)
+        return got.response
+
+    name = str(ask(home + "?playlist_limit=1&artist_limit=0&episode_limit=0").get("name") or user)
+    for offset in range(0, 1000, 200):
+        page = ask(home + "/playlists?offset=%d&limit=200" % offset).get("public_playlists") or []
+        for p in page:
+            ident = str(p.get("uri") or "").rsplit(":", 1)[-1]
+            if re.fullmatch(r"[A-Za-z0-9]{22}", ident) and p.get("name"):
+                own = str(p.get("owner_uri") or "").rsplit(":", 1)[-1]
+                lists.append({"link": "https://open.spotify.com/playlist/" + ident, "name": str(p["name"]), "by": str(p.get("owner_name") or ""),
+                              "own": urllib.parse.unquote(own).casefold() == user.casefold(), "cover": str(p.get("image_url") or "")})
+        if len(page) < 200:
+            break
+    report(name=name, lists=list({p["link"]: p for p in lists}.values()))
+
+
 def main(links):
     spotdl_live.ask_once()
     from SpotipyFree import Spotify
@@ -311,6 +339,12 @@ if __name__ == "__main__":
         spotdl_live.ask_once()
         try:
             look(sys.argv[2], int(sys.argv[3]), int(sys.argv[4]))
+        except Exception as exc:
+            report(error="%s: %s" % (type(exc).__name__, exc))
+    elif sys.argv[1:2] == ["--profile"]:
+        spotdl_live.ask_once()
+        try:
+            profile(sys.argv[2])
         except Exception as exc:
             report(error="%s: %s" % (type(exc).__name__, exc))
     elif sys.argv[1:2] == ["--sweep"]:

@@ -117,6 +117,59 @@ def tempo_plain(raw):
     return pick(ac, fps)
 
 
+# ---- the key ------------------------------------------------------------------------------------
+# How strongly each of the twelve notes sounds, compared with how strong they are in each key (Krumhansl's numbers, from
+# listening tests). Counted as 0 to 11 for C, C#, D… major and 12 to 23 for C, C#, D… minor. -1: it couldn't be told.
+
+MAJOR = (6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88)
+MINOR = (6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17)
+LOWEST, NOTES = 45, 42                         # from A2, three and a half octaves up
+
+
+def key(raw):
+    """Which key the song is in. Without numpy: each note is looked for by itself (Goertzel), in pieces of a third of a second."""
+    import array
+    x = array.array("f")
+    x.frombytes(raw)
+    if sys.byteorder != "little":
+        x.byteswap()
+    x = [a + b for a, b in zip(x[::2], x[1::2])]                 # half the rate is plenty for these notes
+    rate, size = RATE / 2, 2048
+    if len(x) < size * 12:
+        return -1
+    window = [.5 - .5 * math.cos(2 * math.pi * i / size) for i in range(size)]
+    strong = [0.0] * 12
+    hop = max(size, len(x) // 90)
+    for start in range(0, len(x) - size, hop):
+        piece = [a * w for a, w in zip(x[start:start + size], window)]
+        if sum(map(abs, piece)) < size * .001:
+            continue
+        found = []
+        for n in range(NOTES):
+            turn = 2 * math.cos(2 * math.pi * 440 * 2 ** ((LOWEST + n - 69) / 12) / rate)
+            a = b = 0.0
+            for v in piece:
+                a, b = v + turn * a - b, a
+            found.append(math.sqrt(max(0.0, a * a + b * b - turn * a * b)))
+        # only what stands out from its neighbours is a note; the rest is drums and the like
+        most = max(found) or 1
+        for n, v in enumerate(found):
+            low, high = found[n - 1] if n else 0, found[n + 1] if n + 1 < NOTES else 0
+            if v >= low and v >= high:
+                strong[(LOWEST + n) % 12] += (v / most) ** .7
+    if not any(strong):
+        return -1
+    best = sorted(((like([strong[(i + root) % 12] for i in range(12)], shape), root + 12 * minor)
+                   for minor, shape in enumerate((MAJOR, MINOR)) for root in range(12)), reverse=True)
+    return best[0][1] if best[0][0] > .45 else -1
+
+
+def like(a, b):
+    ma, mb = sum(a) / 12, sum(b) / 12
+    top = sum((x - ma) * (y - mb) for x, y in zip(a, b))
+    return top / (math.sqrt(sum((x - ma) ** 2 for x in a) * sum((y - mb) ** 2 for y in b)) or 1)
+
+
 def pick(ac, fps):
     """The strongest repeating gap between 60 and 200 beats a minute."""
     lo, hi = max(2, int(60 * fps / HIGH)), min(len(ac) - 3, int(60 * fps / LOW) + 1)
@@ -152,14 +205,15 @@ def main(job):
     import copies
     ffmpeg = copies.ffmpeg()
     for file in job.get("files") or []:
-        bpm = 0
+        bpm, note = 0, -1
         try:
             raw = read(ffmpeg, file)
             if raw:
                 bpm = tempo_numpy(np, raw) if np is not None else tempo_plain(raw)
+                note = key(raw)
         except Exception as exc:
             sys.stderr.write("%s: %s\n" % (type(exc).__name__, exc))
-        report(file=file, bpm=bpm)
+        report(file=file, bpm=bpm, key=note)
 
 
 # ---- the app's side: which songs still need one, kept in tempo.json -----------------------
@@ -174,7 +228,9 @@ class Tempos:
         self.file = extras.folder / "tempo.json"
         import organizer
         self._load, self._write = organizer.Organizer._load, organizer.Organizer._write
-        self.known = {k: v for k, v in (self._load(self.file).get("songs") or {}).items() if isinstance(v, int)}
+        kept = self._load(self.file)
+        self.known = {k: v for k, v in (kept.get("songs") or {}).items() if isinstance(v, int)}
+        self.keys = {k: v for k, v in (kept.get("keys") or {}).items() if isinstance(v, int)}
         self.n, self.on, self.proc, self.stopping, self.told_at = 0, False, None, False, 0.0
         self.since_save = 0
 
@@ -186,16 +242,21 @@ class Tempos:
         with self.lock:
             return {f: b for f, b in self.known.items() if b}
 
+    def all_keys(self):
+        with self.lock:
+            return {f: k for f, k in self.keys.items() if k >= 0}
+
     def follow(self, moved):
         with self.lock:
             for old, new in moved.items():
-                if old in self.known:
-                    self.known[new] = self.known.pop(old)
+                for kept in (self.known, self.keys):
+                    if old in kept:
+                        kept[new] = kept.pop(old)
         self.save()
 
     def save(self):
         with self.lock:
-            data = {"songs": dict(self.known)}
+            data = {"songs": dict(self.known), "keys": dict(self.keys)}
         try:
             self._write(self.file, data)
         except Exception:
@@ -203,7 +264,7 @@ class Tempos:
 
     def wanted(self):
         with self.lock:
-            return [s["file"] for s in self.extras.book.songs if not s["review"] and s["file"] not in self.known]
+            return [s["file"] for s in self.extras.book.songs if not s["review"] and (s["file"] not in self.known or s["file"] not in self.keys)]
 
     def by_itself(self):
         if self.on or self.stopping or not self.app.option("auto_tempo"):
@@ -239,7 +300,7 @@ class Tempos:
             p = self.extras.book.path(f)
             if p is None:
                 with self.lock:
-                    self.known[f] = 0
+                    self.known[f], self.keys[f] = 0, -1
             else:
                 paths[str(p)] = f
         if not paths:
@@ -253,7 +314,7 @@ class Tempos:
                 if f:
                     got.add(f)
                     with self.lock:
-                        self.known[f] = int(event.get("bpm") or 0)
+                        self.known[f], self.keys[f] = int(event.get("bpm") or 0), int(event.get("key", -1))
                     self._tell()
 
         job = self.extras.folder / ("tempo_job_%d.json" % (time.time() * 1000))
@@ -268,6 +329,7 @@ class Tempos:
             with self.lock:                     # nothing came back: don't try these again and again
                 for f in paths.values():
                     self.known.setdefault(f, 0)
+                    self.keys.setdefault(f, -1)
         self.save()
 
     def _started(self, proc):

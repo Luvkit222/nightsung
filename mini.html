@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nightsung mini player</title>
+<style>
+  /* A small window that stays on top of the others (desktop/src/mini.rs). It only shows and asks: the music plays in the app's page. */
+  :root { --solid: #1D1D1F; --text: #F1F1EF; --grey: #A09F9B; --accent: #F1F1EF; --on-accent: #141415; --row: #2A2A2C; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { display: grid; grid-template-columns: 116px minmax(0, 1fr); background: var(--solid); color: var(--text); font: 15px/1.35 Figtree, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; user-select: none; -webkit-user-select: none; cursor: default; }
+  .pic { width: 116px; height: 116px; background: var(--row) center / cover; display: grid; place-items: center; }
+  .pic svg { width: 34px; height: 34px; color: var(--grey); }
+  .in { min-width: 0; display: grid; grid-template-rows: auto auto 1fr auto; padding: 11px 12px 10px 14px; }
+  .top { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  b, .by { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  b { font-weight: 650; } .by { color: var(--grey); font-size: 14px; }
+  .keys { display: flex; align-items: center; gap: 2px; align-self: end; margin-left: -8px; }
+  button { width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; display: grid; place-items: center; }
+  button:hover { background: var(--row); } button:active { scale: .93; } button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .play { background: var(--accent); color: var(--on-accent); margin: 0 3px; } .play:hover { background: var(--accent); }
+  .small { width: 24px; height: 24px; color: var(--grey); margin: -3px -4px 0 0; } .win { display: flex; gap: 6px; }
+  svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; } .small svg { width: 14px; height: 14px; }
+  .fill { fill: currentColor; } .like { margin-left: auto; color: var(--grey); } .like[aria-pressed="true"] { color: var(--accent); } .like[aria-pressed="true"] svg { fill: currentColor; }
+  .bar { position: fixed; left: 116px; right: 0; bottom: 0; height: 10px; margin: 0; padding: 0; appearance: none; background: none; cursor: pointer; outline-offset: -2px; }
+  .bar::-webkit-slider-runnable-track { height: 3px; margin-top: 7px; background: linear-gradient(90deg, var(--accent) var(--at, 0%), var(--row) 0); }
+  .bar::-webkit-slider-thumb { appearance: none; width: 0; height: 3px; }
+  .bar:hover::-webkit-slider-runnable-track { height: 6px; margin-top: 4px; }
+  @media (prefers-reduced-motion: no-preference) { .pic { transition: background-image .3s; } }
+</style>
+</head>
+<body>
+<div class="pic" id="pic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0M19 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0"/></svg></div>
+<div class="in">
+  <div class="top"><b id="title">Nothing playing</b><span class="win"><button class="small" id="big" title="Open Nightsung" aria-label="Open Nightsung"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-8 8M10 4H4v16h16v-6"/></svg></button><button class="small" id="close" title="Close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button></span></div>
+  <span class="by" id="by"></span><span></span>
+  <div class="keys"><button id="back" title="Previous song" aria-label="Previous song"><svg viewBox="0 0 24 24"><path class="fill" d="M19 5v14L8 12zM5 5v14"/></svg></button><button class="play" id="play" title="Play" aria-label="Play"></button><button id="next" title="Next song" aria-label="Next song"><svg viewBox="0 0 24 24"><path class="fill" d="M5 5v14l11-7zM19 5v14"/></svg></button><button class="like" id="like" title="Like" aria-label="Like" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 20S4 15 4 9.3A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.3C20 15 12 20 12 20z"/></svg></button></div>
+</div>
+<input class="bar" id="bar" type="range" min="0" max="1000" value="0" aria-label="Where in the song">
+<script>
+  "use strict";
+  const $ = id => document.getElementById(id), line = new BroadcastChannel("nightsung-mini"), ask = (what, more) => line.postMessage({ do: what, ...more }), app = what => window.open("/nightsung/" + what);
+  const PLAY = '<svg viewBox="0 0 24 24"><path class="fill" d="M8 5v14l11-7z"/></svg>', PAUSE = '<svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12" stroke-width="3"/></svg>';
+  let now = null, held = false, art = "";
+  line.onmessage = ev => {
+    const m = ev.data || {}; if (m.now) {
+      now = m.now; for (const n in now.colours) if (now.colours[n]) document.documentElement.style.setProperty(n, now.colours[n]);
+      document.documentElement.style.colorScheme = now.dark ? "dark" : "light";
+      $("title").textContent = now.title || "Nothing playing"; $("by").textContent = now.line || now.by; $("by").title = now.by;
+      if (now.art !== art) { art = now.art; $("pic").style.backgroundImage = art ? 'url("' + art + '")' : ""; $("pic").firstElementChild.style.display = art ? "none" : ""; }
+      $("play").innerHTML = now.paused ? PLAY : PAUSE; $("play").title = now.paused ? "Play" : "Pause"; $("play").setAttribute("aria-label", $("play").title); $("like").setAttribute("aria-pressed", now.liked);
+      document.title = now.title ? now.title + " – " + now.by : "Nightsung mini player";
+    }
+    if (now && !held) { const k = now.long ? m.at / now.long : 0; $("bar").value = k * 1000; $("bar").style.setProperty("--at", k * 100 + "%"); }
+  };
+  $("play").innerHTML = PLAY;
+  $("play").onclick = () => ask("toggle"); $("next").onclick = () => ask("next"); $("back").onclick = () => ask("back"); $("like").onclick = () => ask("like");
+  $("big").onclick = () => app("mini-app"); $("close").onclick = () => app("mini-close");
+  $("bar").oninput = () => { held = true; $("bar").style.setProperty("--at", $("bar").value / 10 + "%"); }; $("bar").onchange = () => { held = false; ask("seek", { to: $("bar").value / 1000 }); };
+  // the window has no frame: anywhere that isn't a button moves it
+  addEventListener("pointerdown", ev => { if (ev.button === 0 && !ev.target.closest("button, input")) app("mini-move"); });
+  addEventListener("dblclick", ev => { if (!ev.target.closest("button, input")) app("mini-app"); });
+  addEventListener("contextmenu", ev => ev.preventDefault());
+  addEventListener("keydown", ev => { if (ev.target.closest("button, input") && /^(Enter| |Arrow)/.test(ev.key)) return; if (ev.key === " ") { ev.preventDefault(); ask("toggle"); } else if (ev.key === "Escape") app("mini-close"); else if (ev.key === "ArrowRight" && ev.ctrlKey) ask("next"); else if (ev.key === "ArrowLeft" && ev.ctrlKey) ask("back"); });
+  ask("hello"); setInterval(() => ask("here"), 2000);
+</script>
+</body>
+</html>

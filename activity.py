@@ -80,7 +80,11 @@ def running(s):
     add(sync["status"] in ("setup", "running"), "sync", "mic", "Getting lyric sync ready" if sync["status"] == "setup" else "Syncing lyrics",
         sync["step"], p=sync["p"] or None, stop=sync["status"] == "running", page="library")
     usual("sound", dict(m["sound"], step="So Ask AI knows how they sound"), "wave", "Listening to your songs", "ask", stop=False, done="done")
-    add(m["tempo"]["on"], "tempo", "wave", "Working out tempos", count(m["tempo"]["done"]) + " known", page="library", quiet=True)
+    add(m["tempo"]["on"], "tempo", "wave", "Working out tempos and keys", count(m["tempo"]["done"]) + " known", page="library", quiet=True)
+    copying = m.get("copied") or {"status": "idle"}
+    add(copying["status"] == "running", "copied", "list", "Copying playlists from Spotify", copying.get("step"), copying.get("at") or 0, copying.get("total") or 0, page="library")
+    parts = m.get("studio") or {"status": "idle"}
+    add(parts["status"] == "running", "studio", "queue", "Splitting a song into parts", parts.get("step"), p=parts.get("p") or None, page="library")
     usual("loud", m["loud"], "loud", "Evening out the volume", "controls", done="done")
     usual("quality", m["quality"], "pie", "Checking sound quality", "health", done="done")
     usual("wordsearch", m["wordsearch"], "look", "Reading your lyrics for search", "library", stop=False, done="done")

@@ -1,5 +1,5 @@
 // The full view of the song that's playing: its cover on the cover's own colours, with the buttons coming up when you
-// move. Three ways to look at it: Artwork, Lyrics and Queue. It re-dresses the big player that library.js and sonora.js
+// move. Four ways to look at it: Artwork, Lyrics, Queue and Visualizer (visual.js). It re-dresses the big player that library.js and sonora.js
 // build (PC only), so playing, the words and the queue all work the way they did. It also reads a song's main colour
 // from its cover, for this view and for the rest of the app (colours.js part below).
 (function () {
@@ -84,7 +84,7 @@
 
   const corner = el("div", "np-corner"), pill = el("div", "np-modes"), modes = {};
   pill.setAttribute("role", "group"); pill.setAttribute("aria-label", "What to show");
-  [["art", "disc", "Artwork"], ["words", "singer", "Lyrics"], ["queue", "queue", "Queue"]].forEach(([k, pic, label]) => {
+  [["art", "disc", "Artwork"], ["words", "singer", "Lyrics"], ["queue", "queue", "Queue"], ["visual", "wave", "Visualizer"]].forEach(([k, pic, label]) => {
     const m = modes[k] = MD.button("np-mode", pic, label, () => look(k)); m.dataset.tip = label; pill.appendChild(m);
   });
   const out = MD.button("round-btn np-leave", "leave", "Leave now playing", () => leave());
@@ -116,7 +116,7 @@
       e.animate([{ transform: "translate(" + x + "px," + y + "px) scale(" + k + ")" }, { transform: "none" }], { duration: 460, easing: "cubic-bezier(.32,.72,0,1)" });
     });
     const beside = card.querySelector(mode === "queue" ? ".queue-side" : ".word-side");
-    if (mode !== "art" && beside) beside.animate([{ opacity: 0, transform: "translateX(28px)" }, { opacity: 1, transform: "none" }], { duration: 420, delay: 60, easing: "cubic-bezier(.22,1,.36,1)", fill: "backwards" });
+    if ((mode === "words" || mode === "queue") && beside) beside.animate([{ opacity: 0, transform: "translateX(28px)" }, { opacity: 1, transform: "none" }], { duration: 420, delay: 60, easing: "cubic-bezier(.22,1,.36,1)", fill: "backwards" });
   }
   function leave() { if (lib.big()) p.cover.click(); }
   MD.np = { look, open, leave, mode: () => mode };
@@ -144,7 +144,7 @@
     if (!open() || ev.ctrlKey || ev.altKey || ev.metaKey || ev.defaultPrevented || /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName) && ev.target.type !== "range") return;
     if (document.querySelector("dialog[open]")) return;
     if (ev.key === "f" || ev.key === "F") whole();
-    else if (ev.key === "1") look("art"); else if (ev.key === "2") look("words"); else if (ev.key === "3") look("queue");
+    else if (ev.key === "1") look("art"); else if (ev.key === "2") look("words"); else if (ev.key === "3") look("queue"); else if (ev.key === "4") look("visual");
   });
   function moreMenu() {
     const s = lib.now(), pl = MD.player;
@@ -153,6 +153,7 @@
     MD.menu([
       pl && { icon: "clock", words: "Speed: " + (pl.speed() === 1 ? "normal" : pl.speedWord(pl.speed())), run: () => setTimeout(() => pl.speedMenu(b.more), 0) },
       pl && { icon: "wave", words: "Sound: " + pl.sound(), run: () => setTimeout(() => pl.soundMenu(b.more), 0) },
+      ...(MD.studio ? [...MD.studio.items(s), "-"] : []),
       { icon: "film", words: s.video ? "Play the music video" : "Get the music video", run: () => s.video ? p.video.click() : lib.getVideo(s) },
       { icon: "full", words: on ? "Back to the window" : "Fill the whole screen", run: whole }
     ].filter(Boolean), b.more, 0, 0, "This song");

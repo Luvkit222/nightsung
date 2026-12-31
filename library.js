@@ -32,18 +32,18 @@
   const library = () => { const s = window.MD.state(); return s && s.library || null; };
 
   // ---- Your songs --------------------------------------------------------------------
-  let songs = [], byFile = new Map(), run = -1, loading = false, tempos = {}, tempoN = -1, tempoAsking = false;
+  let songs = [], byFile = new Map(), run = -1, loading = false, tempos = {}, keys = {}, tempoN = -1, tempoAsking = false;
   // each song's tempo comes separately: it's worked out in the background, a few at a time
   function getTempos() {
     if (tempoAsking || !served) return;
     tempoAsking = true;
     post("/api/more/tempo/all", {}).then(r => {
       if (!r || !r.tempos) return;
-      tempos = r.tempos;
+      tempos = r.tempos; keys = r.keys || {};
       let changed = false;
-      songs.forEach(s => { const b = tempos[s.file] || 0; if (s.bpm !== b) { s.bpm = b; changed = true; } });
+      songs.forEach(s => { const b = tempos[s.file] || 0; if (s.bpm !== b) { s.bpm = b; changed = true; } const k = s.file in keys ? keys[s.file] : -1; if (s.key !== k) { s.key = k; changed = true; } });
       if (!changed || body.dataset.page !== "library") return;
-      if (sorts.songs === "bpm" && group === "songs" && !inside) pick(); else drawItems(true);
+      if ((sorts.songs === "bpm" || sorts.songs === "key") && group === "songs" && !inside) pick(); else drawItems(true);
     }).catch(() => { /* no tempos yet: the column stays empty */ }).then(() => { tempoAsking = false; });
   }
   function load(again) {
@@ -57,7 +57,7 @@
         [s.who, s.kind] = placeOf(s);
         s.who = s.who || s.home || s.artist;
         s.hay = plain([s.title, s.artist, s.home, s.who, s.album].join(" "));
-        s.bpm = tempos[s.file] || 0;
+        s.bpm = tempos[s.file] || 0; s.key = s.file in keys ? keys[s.file] : -1;
         return s;
       });
       byFile = new Map(songs.map(s => [s.file, s]));
@@ -81,7 +81,7 @@
   Object.keys(looks).forEach(k => { if (!LOOKS.includes(looks[k])) looks[k] = k === "songs" || window.ON_PHONE ? "list" : "grid"; });
   const lookKey = () => inside || group === "songs" ? "songs" : group;
   // each view has its own order, and Albums can show only one kind
-  const SORT_CHOICES = { songs: [["added", "Recently added"], ["artist", "By artist"], ["title", "By title"], ["album", "By album"], ["year", "Newest releases"], ["long", "Longest first"], ["bpm", "By tempo"]],
+  const SORT_CHOICES = { songs: [["added", "Recently added"], ["artist", "By artist"], ["title", "By title"], ["album", "By album"], ["year", "Newest releases"], ["long", "Longest first"], ["key", "By key"], ["bpm", "By tempo"]],
     albums: [["name", "By name"], ["by", "By artist"], ["year", "Newest first"], ["most", "Most songs"]], artists: [["name", "By name"], ["most", "Most songs"]] };
   const TITLES = { songs: "Songs", albums: "Albums", artists: "Artists" };
   // the song table starts out newest-added first (once); after that it remembers what you chose
@@ -96,6 +96,9 @@
   look = looks[group];
   size = Math.min(300, Math.max(110, size || 170));
 
+  // Keys (tempo.py): 0 to 11 are C, C#, D… major, 12 to 23 C, C#, D… minor. DJs put them on a wheel, 1A to 12B: neighbours sound good together.
+  const NOTES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
+  const wheel = k => { if (!(k >= 0)) return { n: 0, minor: false, at: 99, code: "", name: "" }; const minor = k > 11, n = ((k + (minor ? 3 : 0)) % 12 * 7 + 7) % 12 + 1; return { n, minor, at: n * 2 + (minor ? 0 : 1), code: n + (minor ? "A" : "B"), name: NOTES[k % 12] + (minor ? " minor" : " major") }; };
   const SORTS = {
     artist: (a, b) => order(a.who, b.who) || order(a.album, b.album) || a.track - b.track || order(a.title, b.title),
     title: (a, b) => order(a.title, b.title) || order(a.artist, b.artist),
@@ -103,10 +106,11 @@
     long: (a, b) => b.seconds - a.seconds,
     year: (a, b) => yearOf(b) - yearOf(a) || SORTS.artist(a, b),
     added: (a, b) => (b.added || 0) - (a.added || 0) || SORTS.artist(a, b),
-    bpm: (a, b) => (a.bpm || 0) - (b.bpm || 0) || SORTS.artist(a, b)
+    bpm: (a, b) => (a.bpm || 0) - (b.bpm || 0) || SORTS.artist(a, b),
+    key: (a, b) => wheel(a.key).at - wheel(b.key).at || (a.bpm || 0) - (b.bpm || 0) || SORTS.artist(a, b)
   };
   // songs without a tempo (or date) yet always go last, whichever way round
-  const LAST = { bpm: s => !s.bpm, added: s => !s.added };
+  const LAST = { bpm: s => !s.bpm, key: s => !(s.key >= 0), added: s => !s.added };
   function songOrder(key) {
     const by = SORTS[key] || SORTS.artist, last = LAST[key], k = sortBack ? -1 : 1;
     return (a, b) => (last ? last(a) - last(b) : 0) || k * by(a, b);
@@ -214,10 +218,11 @@
   function drawCover(set) {                    // the big picture next to an album's or playlist's name
     const c = $("libCover");
     if (!c) return;
-    const pic = set ? (shown.find(s => !s.songs && s.flags & 1) || shown.find(s => !s.songs)) : null, key = pic ? pic.file : "";
+    const pic = set ? (shown.find(s => !s.songs && s.flags & 1) || shown.find(s => !s.songs)) : null, own = set && set.picture, key = own || (pic ? pic.file : "");
     c.hidden = !set;
     if (c.dataset.file === key) return;
     c.dataset.file = key;
+    if (own) { const i = el("img"); i.alt = ""; i.src = own; c.replaceChildren(i); return; }
     const a = art(pic), img = a.querySelector("img");
     if (img) { img.src = img.dataset.src; img.removeAttribute("data-src"); }
     c.replaceChildren(...a.childNodes);
@@ -229,12 +234,13 @@
     album: { name: "Album", sort: "album", w: "minmax(0,1.3fr)", cls: "al" },
     added: { name: "Date added", sort: "added", w: "112px", cls: "ad" },
     bpm: { name: "Tempo", sort: "bpm", w: "64px", cls: "bp", tip: "Beats a minute" },
+    key: { name: "Key", sort: "key", w: "52px", cls: "bp", tip: "The key, as on a DJ's wheel" },
     time: { name: "Time", sort: "long", w: "56px", cls: "len", icon: "clock" }
   };
   let cols = kept("cols", "").split(",").filter(c => COLS[c]);
   cols = [...new Set(cols.concat(Object.keys(COLS)))];
   // the narrower the window, the fewer columns fit
-  const DROP = [[900, "added"], [760, "bpm"], [640, "album"]];
+  const DROP = [[900, "added"], [840, "key"], [760, "bpm"], [640, "album"]];
   function colsShown() {
     const wide = space.clientWidth || box.clientWidth || innerWidth;
     if (window.ON_PHONE) return ["title"];
@@ -411,6 +417,7 @@
         if (c === "title") { const t = el("div", "c-title"); t.append(pic, text); e.appendChild(t); }
         else if (c === "album") e.appendChild(linkAlbum(el("div", "cell al"), s));
         else if (c === "added") e.appendChild(el("div", "cell ad", dayOf(s.added)));
+        else if (c === "key") { const k = wheel(s.key), b = el("div", "cell bp", k.code); if (k.code) b.title = k.name; e.appendChild(b); }
         else if (c === "bpm") { const b = el("div", "cell bp", s.bpm ? String(s.bpm) : ""); if (s.bpm) b.title = s.bpm + " beats a minute"; e.appendChild(b); }
         else if (c === "time") e.appendChild(el("div", "len", s.seconds ? clock(s.seconds) : ""));
       });
@@ -907,7 +914,7 @@
   const MENU_PLAY = [["queue", "Play next and Add to queue", ""], ["video", "Watch the music video", "When the song has one."],
     ["like", "Add to Liked songs", ""], ["playlist", "Add to playlist", "Or start a new one."],
     ["similar", "Songs like this", "Finds songs in your library that sound alike."], ["artist", "Go to the artist", ""], ["album", "Go to the album", ""],
-    ["missing", "Find missing songs", "On albums and artists."], ["link", "Copy Spotify link", "When the song is matched with Spotify."]];
+    ["studio", "Mix, split & share", "Songs that mix well, its parts, a loop or clip, a lyric card."], ["missing", "Find missing songs", "On albums and artists."], ["link", "Copy Spotify link", "When the song is matched with Spotify."]];
   const MENU_TOOLS = [["tools", "Show Edit & organize", "Off hides all the tools below from the right-click menu. The Organize page still has them."],
     ["fix", "Fix or check this song", ""], ["edit", "Edit details", "And Edit this album, Move to another release."], ["swap", "Swap for another version", ""],
     ["getvideo", "Choose or get the music video", ""], ["check", "What is this? and Review later", ""],
@@ -952,6 +959,7 @@
       shows("artist") && s.who && !(artistOf && !inside && plain(s.who) === artistOf.key) && { icon: "person", words: "Go to " + s.who, run: () => openArtist(s.who) },
       shows("album") && s.who && s.album && !(inside && inside.album && inside.songs.some(x => x.file === s.file)) && { icon: "disc", words: albumWords(s), run: () => openAlbum(s) },
       shows("link") && s.spotify && { icon: "paste", words: "Copy Spotify link", run: () => copyLink(s) },
+      ...(shows("studio") && window.MD.studio ? ["-", { icon: "wave", words: "Mix, split & share", sub: true, run: () => subMenu("Mix, split & share", () => window.MD.studio.items(s), back) }] : []),
       ...toolsItem(() => songTools(s), back)
     ];
   }
@@ -960,6 +968,7 @@
     return [
       shows("fix") && x && window.MD.songTasks && { icon: "wand", words: "Fix or check this song…", run: () => window.MD.songTasks(s) },
       shows("edit") && free && (x ? { icon: "pen", words: "Edit…", run: () => x.edit(s) } : { icon: "pen", words: "Edit details…", run: () => edit(s) }),
+      shows("edit") && free && window.MD.covers && { icon: "pic", words: "Design a cover…", run: () => window.MD.covers.forSongs([s]) },
       shows("swap") && free && x && { icon: "repeat", words: "Swap for another version…", run: () => x.swap(s) },
       shows("getvideo") && (x ? { icon: "film", words: "Choose the music video…", run: () => x.videos(s) } : !s.video && { icon: "film", words: "Get the music video", run: () => getVideo(s) }),
       ...(shows("check") ? extras([s.file]) : []),
@@ -1002,6 +1011,7 @@
       shows("missing") && { icon: "down", words: "Find missing songs", run: () => window.MD.checkArtist(who || g.by) },
       ...toolsItem(() => [
         shows("edit") && x && free.length && { icon: "pen", words: album ? "Edit this album…" : "Edit details of all " + free.length + "…", run: () => x.details(free, album ? g.name : "") },
+        shows("edit") && album && free.length && window.MD.covers && { icon: "pic", words: "Design a cover…", run: () => window.MD.covers.forSongs(free, g.name, who || g.by) },
         shows("edit") && x && album && free.length && { icon: "folder", words: "Move to another release…", run: () => x.move(free) },
         "-",
         shows("folder") && folder && { icon: "folder", words: "Open folder", run: () => show(folder) },
@@ -1109,15 +1119,29 @@
     else if (media.paused) media.play().catch(() => { /* drawn by its events */ });
     else media.pause();
   }
+  /** Which song comes next by itself, or -1. With shuffle it's drawn here once, and step() keeps to it. */
+  let drawn = null;
+  function nextAt() {
+    if (repeat === "one" || !list.length) return -1;
+    if (shuffle) {
+      if (drawn && drawn.list === list && drawn.from === at && drawn.past === mixed.length && drawn.long === list.length) return drawn.to;
+      const left = list.map((_, i) => i).filter(i => i !== at && !mixed.includes(i));
+      if (!left.length) return -1;
+      drawn = { list, from: at, past: mixed.length, long: list.length, to: left[Math.floor(Math.random() * left.length)] };
+      return drawn.to;
+    }
+    return at + 1 < list.length ? at + 1 : repeat === "all" && list.length > 1 ? 0 : -1;
+  }
   function step(by, itself) {
     if (!list.length) return;
     if (by < 0 && media.currentTime > 4) { media.currentTime = 0; return; }
     if (itself && repeat === "one") { media.currentTime = 0; media.play(); return; }
     if (shuffle && by > 0) {
+      const soon = nextAt();
       mixed.push(at);
       const left = list.map((_, i) => i).filter(i => !mixed.includes(i));
       if (!left.length) { mixed = []; if (itself && repeat === "off") return drawPlayer(); }
-      at = left.length ? left[Math.floor(Math.random() * left.length)] : Math.floor(Math.random() * list.length);
+      at = left.includes(soon) ? soon : left.length ? left[Math.floor(Math.random() * left.length)] : Math.floor(Math.random() * list.length);
     } else if (shuffle && mixed.length) at = mixed.pop();
     else {
       if (itself && at + by >= list.length && repeat === "off") return drawPlayer();
@@ -1596,13 +1620,13 @@
   }
   Object.assign(window.MD, {
     menu, closeMenu, fileItems, keep, kept, button, menuParts: { play: MENU_PLAY, tools: MENU_TOOLS },
-    lib: { songs: () => songs, find: f => byFile.get(f), ready: () => run >= 0, load, start, openArtist, openAlbum, albumWords, edit, songItems, toBin, unchoose, getVideo, watchVideo, setMode, MODES, media, address, art, toggle,
+    lib: { songs: () => songs, find: f => byFile.get(f), ready: () => run >= 0, load, start, openArtist, openAlbum, albumWords, edit, songItems, wheel, after, toBin, unchoose, getVideo, watchVideo, setMode, MODES, media, address, art, toggle,
       now: () => now, mode: () => mode, big: () => !stage.hidden && size_ === "big", words: () => ({ file: wordsOf, lines: timed, plain: plainWords }), sync: () => ({ timed: timed.length > 0, by: shift, how: own() ? "own" : heardIt, rhythm }), setShift, placed, listen: () => listen(true),
       again: () => { wordsOf = ""; if (now) getWords(); },
       showWords: r => showWords(r),
       stop: () => { fresh++; media.pause(); media.removeAttribute("src"); media.load(); drawPlayer(); },
       replay: s => { if (now && now.file === s.file) play(s, 0); },
-      step, refilter: () => pick(), hearts, parts: $p,
+      step, next: () => list[nextAt()] || null, refilter: () => pick(), hearts, parts: $p,
       // for the menu on the left: open a view, a playlist or a genre, and see what's coming up
       show: o => { artistOf = null; listTop = 0; if (o.group) { group = o.group; keep("group", group); } inside = o.inside || null; if ("find" in o) find = $("libFind").value = o.find;
         box.scrollTop = 0; pick(); },

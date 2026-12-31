@@ -478,13 +478,29 @@ class Songbook:
                 while name.casefold() in names:
                     name = "%s (%d)" % (base, n)
                     n += 1
-                p = {"id": "p%d" % (time.time() * 1000), "name": name, "files": [], "file": ""}
+                at = int(time.time() * 1000)
+                while any(x["id"] == "p%d" % at for x in self.lists):          # several made in the same blink
+                    at += 1
+                p = {"id": "p%d" % at, "name": name, "files": [], "file": ""}
                 self.lists.append(p)
             p.update(files=files, link=link or p.get("link") or "", wanted=wanted, when=time.strftime("%b %d").replace(" 0", " "))
         problem = self._write_list(p)
         self.save_lists()
         self.changed()
         return p, problem
+
+    def rename_list(self, p, name):
+        """Another name for a playlist, and for its file, if that's still ours."""
+        home = Path(self.library()) / PLAYLISTS
+        with self.lock:
+            p["name"] = name
+        try:
+            place = home / p["file"] if p.get("file") else None
+            if place and place.is_file() and place.read_text(encoding="utf-8", errors="replace") == p.get("text"):
+                p["file"] = place.rename(library_sorter.free_name(home, name + ".m3u8")).name
+        except OSError:
+            pass                                    # then the file keeps its old name
+        self._write_lists([p])
 
     def _write_lists(self, lists):
         """Save the playlists, then write these ones' files. Saved again after that: a file that isn't as we remember it counts

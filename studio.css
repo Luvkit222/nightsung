@@ -1,0 +1,77 @@
+/* The visualizer, moving covers, the equalizer, lyric cards, and what can be done with a song's sound (visual.js, depth.js,
+   cards.js, studio.js). */
+
+/* ---- the visualizer ---- */
+.vis, .vis-pick, .vis-none { display: none; }
+body.np-on[data-np="visual"] .stage.big:not(.film-on) .vis { display: block; inset: 0; background: #050506; }
+.vis canvas { display: block; width: 100%; height: 100%; }
+body.np-on[data-np="visual"] .np-back { display: none; }
+body.np-on[data-np="visual"] .stage.big:not(.film-on)::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 260px; pointer-events: none; background: linear-gradient(transparent, rgba(4,4,5,.72)); transition: opacity 320ms; }
+body.np-on[data-np="visual"] .vis::after { content: ""; position: absolute; inset: 0 0 auto 0; height: 200px; background: linear-gradient(rgba(4,4,5,.72), transparent); transition: opacity 320ms; }
+body.np-idle[data-np="visual"] .stage::after, body.np-idle[data-np="visual"] .vis::after { opacity: 0; }
+body.np-on[data-np="visual"] .card-now { display: block; z-index: 2; pointer-events: none; inset: 0; padding: 0; }
+body.np-on[data-np="visual"] .card-now > * { pointer-events: auto; }
+body.np-on[data-np="visual"] :is(.word-side, .queue-side, .offer) { display: none !important; }
+:root:not(.phone) body.np-on[data-np="visual"] .stage.big:not(.film-on) { --np-art: 88px; }
+body.np-on[data-np="visual"] .card-now .side-now { position: absolute; left: 28px; top: 26px; bottom: auto; width: min(560px, 60vw); margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; justify-items: start; gap: 18px; text-align: left; transition: opacity 500ms; }
+body.np-on[data-np="visual"] .np-words { padding-top: 0; text-shadow: 0 1px 14px rgba(0,0,0,.7); }
+body.np-on[data-np="visual"] .card-now h2 { font-size: 24px; -webkit-line-clamp: 1; }
+body.np-on[data-np="visual"] .np-heart { top: -6px; }
+body.np-idle[data-np="visual"] .card-now .side-now { opacity: 0; }
+body.np-on[data-np="visual"] .vis-pick { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; z-index: 3; left: 24px; right: 24px; bottom: 148px; pointer-events: none; transition: opacity 320ms; }
+.vis-chip { min-height: 36px; padding: 0 14px; border: 1px solid var(--edge); border-radius: 18px; background: rgba(12,11,11,.78); color: rgba(246,244,241,.82); font: inherit; font-size: 14px; cursor: pointer; pointer-events: auto; transition: color 160ms, background-color 160ms; }
+.vis-chip:hover { color: var(--text); }
+.vis-chip[aria-checked="true"] { background: #F6F4F1; border-color: transparent; color: #1A1412; }
+body.np-idle .vis-pick { opacity: 0; pointer-events: none; }
+body.np-idle .vis-pick .vis-chip { pointer-events: none; }
+body.np-on[data-np="visual"] .vis-none:not(:empty) { display: block; z-index: 3; left: 0; right: 0; top: 46%; text-align: center; }
+
+/* ---- covers with depth ---- */
+.art > canvas.deep { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: inherit; }
+
+/* ---- the equalizer ---- */
+.sheet.eq { width: min(720px, calc(100vw - 32px)); }
+.eq-curve { display: block; width: 100%; height: 120px; margin-bottom: 4px; }
+.eq-bands { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 2px; }
+.eq-band { display: grid; justify-items: center; gap: 6px; font-size: 13px; color: var(--grey); font-variant-numeric: tabular-nums; }
+.eq-band output { color: var(--text); }
+.eq-band input { writing-mode: vertical-lr; direction: rtl; width: 28px; height: 170px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.eq-names { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 16px; }
+.chip { min-height: 36px; padding: 0 14px; border: 0; border-radius: 18px; background: var(--tint); color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
+.chip:hover { background: var(--row); }
+.chip[aria-pressed="true"], .chip[aria-checked="true"] { background: var(--accent); color: var(--on-accent); }
+
+/* ---- songs that mix well, the parts of a song, a piece of it ---- */
+.sheet.studio { width: min(760px, calc(100vw - 32px)); }
+.mix-now { display: flex; align-items: baseline; gap: 10px; margin: 0 0 12px; }
+.mix-list { display: grid; margin: 0; padding: 0; list-style: none; max-height: min(52vh, 520px); overflow: auto; }
+.mix-list li { display: grid; grid-template-columns: 44px minmax(0, 1fr) 96px 72px 84px; align-items: center; gap: 12px; padding: 6px 4px; border-radius: 8px; }
+.mix-list li:hover { background: var(--tint); }
+.mix-list .art { width: 44px; border-radius: 5px; }
+.mix-list b, .mix-list .by { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mix-list .by, .mix-list .num { color: var(--grey); font-size: 14px; }
+.part { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto auto; align-items: center; gap: 14px; padding: 8px 0; }
+.part + .part { border-top: 1px solid var(--line); }
+.part-bar { display: grid; grid-template-columns: auto 44px minmax(0, 1fr) 44px; align-items: center; gap: 12px; margin-bottom: 12px; font-variant-numeric: tabular-nums; }
+.split-how { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.split-card { display: grid; gap: 4px; align-content: start; padding: 16px; border: 0; border-radius: 12px; background: var(--tint); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.split-card:hover { background: var(--row); }
+.split-card[disabled] { opacity: .5; cursor: default; }
+.clip-shape { position: relative; height: 132px; margin: 4px 0 14px; touch-action: none; cursor: crosshair; border-radius: 10px; background: var(--tint); overflow: hidden; }
+.clip-shape canvas { display: block; width: 100%; height: 100%; }
+.clip-edge { position: absolute; top: 0; bottom: 0; width: 24px; margin-left: -12px; padding: 0; border: 0; background: none; cursor: ew-resize; }
+.clip-edge::before { content: ""; position: absolute; left: 11px; top: 0; bottom: 0; width: 2px; background: var(--accent); }
+.clip-edge::after { content: ""; position: absolute; left: 6px; top: 50%; width: 12px; height: 34px; margin-top: -17px; border-radius: 6px; background: var(--accent); }
+.clip-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 10px; }
+.clip-row input[type="text"] { width: 92px; }
+
+/* ---- lyric cards ---- */
+.sheet.lyric { width: min(940px, calc(100vw - 32px)); }
+.lyric-in { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 26px; }
+.lyric-in canvas { display: block; max-width: 100%; max-height: min(62vh, 640px); margin: 0 auto; border-radius: 12px; }
+.lyric-side { display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: 12px; min-height: 0; }
+.lyric-lines { max-height: min(42vh, 420px); overflow: auto; margin: 0; padding: 0; list-style: none; }
+.lyric-lines button { display: block; width: 100%; padding: 7px 12px; border: 0; border-radius: 8px; background: none; color: var(--grey); font: inherit; text-align: left; cursor: pointer; }
+.lyric-lines button:hover { background: var(--tint); color: var(--text); }
+.lyric-lines button[aria-pressed="true"] { background: var(--row); color: var(--text); font-weight: 600; }
+@media (max-width: 720px) { .lyric-in, .split-how { grid-template-columns: minmax(0, 1fr); } .mix-list li { grid-template-columns: 44px minmax(0, 1fr) 84px; } .mix-list .num { display: none; } }

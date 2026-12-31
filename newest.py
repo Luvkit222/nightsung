@@ -340,6 +340,15 @@ class Newest:
         self.changed()
         return {"message": "Following it. Reading the playlist…"}
 
+    def follow_copy(self, link, name, known):
+        """A playlist you copied is to stay the same as on Spotify: from now on, its new songs come by themselves."""
+        with self.lock:
+            if any(f["link"] == link for f in self.follows):
+                return
+            self.follows.append({"link": link, "name": name, "added": int(time.time()), "last": int(time.time()), "tried": known[-20000:], "got": 0, "count": len(known), "error": ""})
+        self._save_newest()
+        self.changed()
+
     def do_follow_remove(self, data):
         link = str(data.get("link") or "")
         with self.lock:
@@ -392,6 +401,8 @@ class Newest:
                 with self.lock:
                     f["tried"] = list(dict.fromkeys(list(f.get("tried") or []) + [s["id"] for s in songs]))[-20000:]
                     f["got"] = (f.get("got") or 0) + len(want)
+                if len(songs) and i not in errors:
+                    self.copied.synced(f["link"], songs)
                 if want:
                     self.app.add_songs(want, "New in “%s”" % (f["name"] or "a playlist you follow"), "")
         except Exception:

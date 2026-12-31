@@ -99,7 +99,7 @@ class Latest:
     def latest_busy(self):
         """Something is going on that the app stays open for, in a few words; or ""."""
         return (("working through the night's jobs" if self.night.kind == "night" else "busy with your assistant's jobs") if self.night.busy else "copying your backup" if self.backup.busy
-                else "playing music on your phone" if self.phone.active else "")
+                else "playing music on your phone" if self.phone.active else "splitting a song into its parts" if self.studio.state["status"] != "idle" else "")
 
     def look_after(self):
         """Now and then, when nothing is downloading."""

@@ -24,6 +24,7 @@ Nightsung stands on the work of free, open-source projects. Huge thanks to every
 |---|---|---|
 | [faster-whisper](https://github.com/SYSTRAN/faster-whisper) and [CTranslate2](https://github.com/OpenNMT/CTranslate2) | Work out when each word is sung | MIT |
 | [Whisper](https://github.com/openai/whisper), as [faster-whisper-small](https://huggingface.co/Systran/faster-whisper-small) | The speech model they use | MIT |
+| [KUIELab-MDX-Net](https://github.com/kuielab/mdx-net) and [Ultimate Vocal Remover](https://github.com/Anjok07/ultimatevocalremovergui) | The models that split a song into voice, drums, bass and the rest | MIT |
 | [Ultimate Vocal Remover](https://github.com/Anjok07/ultimatevocalremovergui) and its developers | The model that takes a voice out of the music | MIT |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime), [NumPy](https://numpy.org/) | Run that model on your PC | MIT, BSD-3-Clause |
 | [ShazamIO](https://github.com/shazamio/ShazamIO) | Recognizes a song by listening | MIT |

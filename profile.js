@@ -156,7 +156,7 @@
       }
       const row = el("div", "me-cards");
       if (me.liked && MD.lists) row.appendChild(card("Liked songs", plural(liked, "song"), likedPic(), () => MD.lists.liked()));
-      shown.forEach(p => row.appendChild(card(p.name, "Playlist · " + plural(p.files.length, "song"), MD.lists.mosaic(p.files), () => MD.lists.open(p), () => MD.lists.play(p))));
+      shown.forEach(p => row.appendChild(card(p.name, "Playlist · " + plural(p.files.length, "song"), MD.lists.mosaic(p.files, p), () => MD.lists.open(p), () => MD.lists.play(p))));
       shelf.replaceChildren(h, row);
     }).catch(() => {});
   }

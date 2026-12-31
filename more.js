@@ -170,7 +170,7 @@
     list.append(...[
       optionRow("repeat", "Swap for another version", "Hear the copies I can find, and keep the one you like.", then(() => swap(s))),
       optionRow("pen", "Change the details", "Title, artist, album, date and genre.", then(() => details([s]))),
-      optionRow("pic", "Change the cover", "Choose a picture from this " + (PHONE ? "phone." : "PC."), then(() => cover([s]))),
+      optionRow("pic", "Change the cover", PHONE ? "Choose a picture from this phone." : "Another picture, other colours, a frame, or words on it.", then(() => cover([s]))),
       optionRow("film", "Choose the music video", "Official or fan-made. Get one, or several to switch between.", then(() => videos(s))),
       optionRow("words", "Type or paste the words", "Or fix the ones that are there.", then(() => wordsSheet(s))),
       !(s.flags & 4) && optionRow("mic", "Sync the words to the singing", "The app listens and works out when each line starts.", then(() => syncNow(s))),
@@ -211,6 +211,7 @@
     sh.foot(btn("Change the cover…", () => { sh.close(); cover(songs); }, { icon: "pic" }), btn("Cancel", sh.close), save);
   }
   function cover(songs) {
+    if (MD.covers) return MD.covers.forSongs(songs);             // the designer (covers.js); on a phone, only another picture
     const i = el("input");
     i.type = "file"; i.accept = "image/*";
     i.addEventListener("change", () => {
@@ -1342,7 +1343,7 @@
     launchRow.append(launchWords, launches());
     const app = part("Opening the app", MD.buttonRow("An icon on your desktop", "Double-click it to open Nightsung, with no browser needed.", "Add icon", ev => { const b = ev.currentTarget; wait(b, "Adding…", () => go("shortcut", {})).then(r => toast(r.message)); }));
     const anim = part("Animations", acts), launchPart = part("Launch animation", launchRow);
-    const tempoPart = part("Tempo", MD.switchRow("auto_tempo", "Work out each song's tempo", "For the Tempo column under Songs. It listens to a bit of each song while the app is otherwise quiet. Nothing is written into your music files."));
+    const tempoPart = part("Tempo", MD.switchRow("auto_tempo", "Work out each song's tempo and key", "For the Tempo and Key columns under Songs, and for songs that mix well. It listens to a bit of each song while the app is otherwise quiet. Nothing is written into your music files."));
     const upd = MD.buttonRow("Version", "", "Check for updates", ev => {
       const u = (more() || {}).update || {}, b = ev.currentTarget;
       if (u.newer && !u.dev) wait(b, "Starting…", () => go("update/now", {})).then(r => r && r.message && toast(r.message));

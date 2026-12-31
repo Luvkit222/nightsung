@@ -15,8 +15,8 @@ The app remembers your songs and their covers, so when you start it again they s
 
 There are two downloads on the [Releases page](https://github.com/Luvkit222/nightsung/releases). Both hold the same app.
 
-- **The setup** (`Nightsung-Setup-1.1.1.exe`): double-click it, pick the folder you want, tick **Put a shortcut on the desktop** if you want one, and click **Install**. To remove the app, use **Settings > Apps** in Windows. Your music, settings and playlists stay.
-- **The zip** (`Nightsung-1.1.1.zip`): nothing is installed. Unpack all of it into a folder of your own and double-click **Nightsung** in there. To remove it, delete the folder.
+- **The setup** (`Nightsung-Setup-1.2.0.exe`): double-click it, pick the folder you want, tick **Put a shortcut on the desktop** if you want one, and click **Install**. To remove the app, use **Settings > Apps** in Windows. Your music, settings and playlists stay.
+- **The zip** (`Nightsung-1.2.0.zip`): nothing is installed. Unpack all of it into a folder of your own and double-click **Nightsung** in there. To remove it, delete the folder.
 
 It needs Python 3.11 or newer; if that's missing, the setup tells you how to get it from the Microsoft Store.
 
@@ -80,7 +80,7 @@ If scdl isn't on this PC yet, the app offers to add it. It's added once, in abou
 Click **Library** in the menu on the left, then click any song to hear it. The player stays in a bar along the bottom on every page.
 
 - **Audio | Video** switches between the song and its music video, from the same spot. If you don't have the video, click **Get the music video**.
-- The arrows at the end of the player show the song big, without the menu on the left. Pick what to show: **Artwork**, **Lyrics** or **Queue** (keys 1, 2 and 3). **Fill the whole screen** takes the whole screen, and **Leave now playing** (or Esc) goes back. A video can be big, small in the corner, or full screen.
+- The arrows at the end of the player show the song big, without the menu on the left. Pick what to show: **Artwork**, **Lyrics**, **Queue** or **Visualizer** (keys 1 to 4). **Fill the whole screen** takes the whole screen, and **Leave now playing** (or Esc) goes back. A video can be big, small in the corner, or full screen.
 - The **side buttons of your mouse** go back and forward through the pages you were on, as in a browser. Back also closes the big song.
 - **Ctrl+K**, or **Search** in the menu, opens a quick search from any page: type a few letters to find a song, a page or a setting, and press Enter.
 - **Play on another device**, on the player, sends the song to a Chromecast, a TV or Google speakers on your Wi-Fi. The first time, the app gets one free extra for it (PyChromecast, a few MB). If Windows asks whether Python may use your home network, choose **Allow**. The song still comes from this PC, so it has to stay on. **Bring the sound back here** ends it. This was built with a stand-in device and hasn't been tried on a real Chromecast yet.
@@ -97,6 +97,39 @@ Click **Library** in the menu on the left, then click any song to hear it. The p
 - Keys: Space plays and pauses, the left and right arrows skip 5 seconds, Ctrl with the left or right arrow goes to the previous or next song, Ctrl with the up or down arrow changes the volume, M mutes, L likes, [ and ] slow down and speed up. The mouse wheel over the volume changes it.
 
 Some file types, such as WMA, can't be played here. The app says so.
+
+## Visualizer and moving covers
+
+Show the song big and choose **Visualizer** (key 4). Pick a scene at the bottom: Event Horizon, Turntable, Your covers, Sound city, Stardust or Rings of light. **Take turns** changes it every 45 seconds. It listens to the music as it plays, so it stands still while the music plays on another device.
+
+The cover on the big player has depth: it drifts slowly and follows your mouse. **Settings > Playback & lyrics > Moving covers** switches that off.
+
+## Copy your Spotify playlists
+
+On the **Playlists** page, click **Copy from Spotify**. You get the same songs in the same order, with the picture the playlist has on Spotify.
+
+- **One playlist**: in Spotify, choose **···**, **Share**, **Copy link to playlist**, and paste it.
+- **All your public ones**: open your Spotify profile, choose **···**, **Copy link to profile**, and paste that. Tick the ones you want.
+- **Private ones and your Liked Songs**: Nightsung doesn't sign in to Spotify, so it can't see these by a link. Ask Spotify for your account data (on its website, under Account, then Privacy). They email you a .zip; click **Choose the data file** and pick it.
+
+Songs you don't have yet keep their place. Get them right away with **Copy it and get the missing**, or later: right-click the playlist. **Keep it the same as on Spotify** checks every 6 hours while the app is open: songs you add there download by themselves, and what you take out there leaves the playlist here (the file stays). What you change in the playlist here stays changed, and nothing is ever changed on Spotify.
+
+## Make covers your own
+
+**One cover**: right-click an album, a song or a playlist and choose **Design a cover**. Start with a ready-made look (Night, Old film, Two colours, Big title, Instant photo, Record and more) or your own picture, then change the colours, the frame and the words. Drag things on the cover to move them. For songs, the cover is saved in the files themselves, so other players show it too; undo is under Organize, Clean up. **Save as a picture** keeps a copy in your Downloads folder.
+
+**All covers**: in **Settings > General > Album covers**, choose their shape, what's around them, their colours, what they do when you point at them, and whether the big player shows the cover, a spinning record, a CD or an instant photo. This only changes how they look in the app.
+
+## Mix, split and share a song
+
+Right-click a song and choose **Mix, split & share**. The sliders button on the big player has the same.
+
+- **Mixes well with…** lists songs in a matching key and close in tempo. **Play a set that flows** lines up 25 of them, each in tune with the one before. The app works out keys and tempos by itself while it's quiet, so a big library takes a while. It gets some keys wrong, as every program does.
+- **Split into parts…** takes a song apart: voice and music, or voice, drums, bass and the rest. The first time it fetches what it needs (up to about 170 MB). After that a song takes a few minutes on your PC. Turn each part up or down, hear one alone, or click **Karaoke**. The parts are WAV files in a folder called **Nightsung splits**. It works for songs up to 15 minutes, and some of the other sounds always stay behind in each part.
+- **Loop and clip…** repeats a piece of a song, slower if you like. **Save this piece** makes an MP3, a WAV or an iPhone ringtone in **Nightsung clips**.
+- **Lyric card…** makes a picture of up to six lines, tall, for a post or square. With words that light up in time, **Save as a film** makes a short film with the music.
+
+Your own files stay as they are.
 
 ## Edit a song
 
@@ -291,7 +324,11 @@ When a new month starts, Home offers **Your month as a picture**: your top songs
 
 ## Listening
 
-The sliders button on the player has **Even volume** (loud songs are turned down to match the others; quiet ones can't be turned up past your volume), **Crossfade**, a **Sleep timer** and a **Mini player** that stays on top of other windows (Chrome or Edge). Your keyboard's play, pause, next and back keys work, and the song shows in Windows' volume pop-up. Settings > Listening has the same, plus **Measure them all now**.
+The sliders button on the player has **Even volume** (loud songs are turned down to match the others; quiet ones can't be turned up past your volume), **Crossfade**, a **Sleep timer** and a **Mini player** that stays on top of other windows. Drag it by its cover, double-click it to go back to the app. Your keyboard's play, pause, next and back keys work, and the song shows in Windows' volume pop-up. Settings > Listening has the same, plus **Measure them all now**.
+
+**Gapless** (Settings > Playback & lyrics) lets one song run into the next without a silence. It's on from the start, and steps aside for Crossfade or another speed. **Equalizer** has ten bands and eleven ready-made sounds, and you can save your own.
+
+**Discord** (Settings > General) shows the song you're playing in your Discord status. It's off until you switch it on, and needs the Discord program open on the same PC.
 
 ## Music that comes by itself
 

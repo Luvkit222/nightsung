@@ -67,6 +67,7 @@
   });
   function startFade(left) {
     const vol = media.volume;
+    if (MD.player && MD.player.join) MD.player.join(tail);
     tail.currentTime = media.currentTime + 0.05;
     tail.volume = vol;
     tail.play().catch(() => {});
@@ -142,6 +143,11 @@
   // A small window that stays on top of the others (Chrome and Edge can do it).
   let pip = null;
   async function mini() {
+    if (window.NIGHTSUNG_WINDOW) {
+      if (window.NIGHTSUNG_WINDOW >= 2) window.open("/nightsung/mini");
+      else toast("The mini player needs the newest Nightsung window. Install the latest setup once, from nightsung's page on GitHub.");
+      return;
+    }
     if (pip) { pip.focus(); return; }
     if (!("documentPictureInPicture" in window)) {
       toast("A mini player that stays on top needs a recent Chrome or Edge. Open the app in one of them to use it.");
@@ -193,6 +199,25 @@
     events.forEach(e => media.addEventListener(e, paint));
     paint();
     w.addEventListener("pagehide", () => { events.forEach(e => media.removeEventListener(e, paint)); pip = null; });
+  }
+
+  // The app's own small window can't reach this page, so they talk over a channel: this side says what's playing, that side what to do.
+  if (window.NIGHTSUNG_WINDOW >= 2 && window.BroadcastChannel) {
+    const line = new BroadcastChannel("nightsung-mini"); let there = 0, before = "";
+    const tell = () => {
+      if (Date.now() - there > 6000) return;
+      const s = lib.now(), css = getComputedStyle(document.body), w = lib.words(), t = media.currentTime, sung = s && w.file === s.file ? w.lines.filter(l => l.text && (l.at == null ? l.t : l.at) <= t + .1).pop() : null, like = P.vol && document.querySelector("#player .like");
+      const now = { title: s ? s.title : "", by: s ? s.artist : "", art: s && s.flags & 1 ? lib.address("art", s.file) : "", paused: media.paused, long: media.duration || s && s.seconds || 0, liked: !!like && like.getAttribute("aria-pressed") === "true", line: sung ? sung.text : "",
+        dark: css.colorScheme.includes("dark"), colours: Object.fromEntries(["--solid", "--text", "--grey", "--accent", "--on-accent", "--row"].map(n => [n, css.getPropertyValue(n).trim()])) }, sign = JSON.stringify(now);
+      line.postMessage({ at: t, now: sign === before ? null : now }); before = sign;
+    };
+    line.onmessage = ev => {
+      const m = ev.data || {}; there = Date.now();
+      if (m.do === "hello") before = ""; else if (m.do === "toggle") lib.toggle(); else if (m.do === "next") lib.step(1); else if (m.do === "back") lib.step(-1);
+      else if (m.do === "like") { const l = document.querySelector("#player .like"); if (l) l.click(); } else if (m.do === "seek" && isFinite(m.to) && media.duration) media.currentTime = m.to * media.duration;
+      if (m.do !== "here") setTimeout(tell, 30);
+    };
+    ["play", "pause", "loadstart", "timeupdate", "seeked"].forEach(e => media.addEventListener(e, tell));
   }
 
   // ==== The player's button ============================================================================
@@ -271,7 +296,7 @@
     if (body().dataset.page === "controls") drawSettings();
   }
   const body = () => document.body;
-  MD.listen = { mini, setSleep, setEven, setCross };
+  MD.listen = { mini, setSleep, setEven, setCross, stops: () => sleepEnd || sleeping || !!sleepAt && sleepAt - Date.now() < 25000 };
   MD.draws.push(draw);
   document.addEventListener("md-page", draw);
   drawButton();

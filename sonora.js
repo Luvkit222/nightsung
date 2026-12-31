@@ -12,14 +12,15 @@
   const CATS = [["general", "General", "sliders"], ["downloads", "Downloads", "down"], ["files", "Library & files", "folder"],
     ["playback", "Playback & lyrics", "note"], ["ai", "AI", "spark"], ["devices", "Phone & backup", "drive"]];
   const WHERE = {
-    "Opening the app": "general", "Launch animation": "general", "Start button": "general", "Animations": "general", "Colours": "general",
+    "Opening the app": "general", "Launch animation": "general", "Start button": "general", "Animations": "general", "Colours": "general", "Album covers": "general",
     "By itself": "downloads", "YouTube": "downloads", "Small offers": "downloads", "Downloads": "downloads", "Songs I already have": "downloads", "Music videos": "downloads", "Suggestions": "downloads",
     "Filing": "files", "File names": "files",
-    "Listening": "playback", "Words": "playback", "What is this song?": "playback",
+    "Listening": "playback", "Discord": "general", "Words": "playback", "What is this song?": "playback",
     "AI helper": "ai",
     "Phone": "devices", "Backup": "devices", "Take your music with you": "devices"
   };
   const rowsBox = $("controlRows");
+  MD.newSettings = () => apply();               // a part came later (studio.js)
   const panels = [["presetTitle", "general"], ["libTitle", "files"], ["engTitle", "downloads"], ["comesTitle", "downloads"]]
     .map(([id, cat]) => { const p = document.querySelector('main > .left > section[aria-labelledby="' + id + '"]'); if (p) p.dataset.cat = cat; return p; }).filter(Boolean);
   let cat = MD.kept ? MD.kept("set-tab", "general") : "general";
@@ -239,8 +240,11 @@
     return post("/api/more/lists", {}).then(r => { lists = (r && r.lists) || []; drawSideLists(); return lists; }).catch(() => lists || []);
   }
   const songsOf = p => p.files.map(f => lib.find(f)).filter(Boolean);
-  function mosaic(files) {
+  /** A playlist's own picture, when it has one (covers.js, or from Spotify). */
+  MD.listCover = p => "/api/listcover?t=" + encodeURIComponent(MD.ART) + "&id=" + encodeURIComponent(p.id) + "&v=" + p.cover;
+  function mosaic(files, p) {
     const box = el("div", "art mosaic"), pics = [], albums = new Set();
+    if (p && p.cover) { const img = el("img"); img.alt = ""; img.draggable = false; img.loading = "lazy"; img.src = MD.listCover(p); img.onerror = () => img.remove(); box.append(icon("list"), img); return box; }
     for (const f of files) {
       const s = lib.find(f);
       if (s && s.flags & 1 && !albums.has(plain(s.album || s.file))) { albums.add(plain(s.album || s.file)); pics.push(s); }
@@ -254,7 +258,7 @@
   }
   function openList(p) {
     const set = new Set(p.files);
-    openLib("lists", { name: p.name, kind: "Playlist", order: p.files, of: s => set.has(s.file) });
+    openLib("lists", { name: p.name, kind: "Playlist", picture: p.cover ? MD.listCover(p) : "", order: p.files, of: s => set.has(s.file) });
   }
   function playList(p, mix) {
     const s = songsOf(p);
@@ -267,25 +271,35 @@
     });
   }
   const listItems = p => [{ icon: "play", words: "Play", run: () => playList(p) }, { icon: "shuffle", words: "Shuffle", run: () => playList(p, true) },
-    { icon: "list", words: "See the songs", run: () => openList(p) }, { icon: "bin", words: "Remove playlist", run: () => forget(p) }];
+    { icon: "list", words: "See the songs", run: () => openList(p) },
+    ...(MD.copies && p.spotify ? ["-", ...MD.copies.items(p)] : []), "-",
+    ...(MD.covers ? [{ icon: "pic", words: "Design a cover…", run: () => MD.covers.forList(p, songsOf(p)) }] : []),
+    ...(MD.kit ? [{ icon: "pen", words: "Rename…", run: () => MD.kit.typed("Rename the playlist", "", p.name, "Rename", name => post("/api/more/lists/rename", { id: p.id, name }).then(r => { getLists(true).then(() => drawLists()); return r; })) }] : []),
+    { icon: "bin", words: "Remove playlist", run: () => forget(p) }];
+  const under = p => "Playlist · " + songsWord(p.files.length) + (p.missing ? " · " + p.missing + " missing" : "");
+  /** The first tile of the page: bring one over from Spotify (copylists.js). */
+  function copyCard() {
+    const c = el("button", "l-card copy-card"), a = el("span", "art"), w = el("span", "words"), t = el("span"); c.type = "button"; a.append(icon("down")); t.append(el("span", "name", "Copy from Spotify"), el("span", "by", "Your playlists, brought over")); w.append(t); c.append(a, w); c.addEventListener("click", () => MD.copies.open()); return c;
+  }
+  const extraCards = () => MD.copies ? [copyCard()] : [];
   function drawLists(force) {
     getLists(force).then(all => {
       const box = $("libLists");
       if (!all.length) {
         const e = el("div", "empty grey");
         e.append(el("p", "", "No playlists yet."), el("p", "", "Ask AI can make one for you, and any list of songs has a Save as a playlist button. Right-click a song and choose Add to playlist."));
-        box.replaceChildren(likedCard(), e); MD.libDrawn(); return;
+        box.replaceChildren(likedCard(), ...extraCards(), e); MD.libDrawn(); return;
       }
-      box.replaceChildren(likedCard(), ...all.map(p => {
+      box.replaceChildren(likedCard(), ...extraCards(), ...all.map(p => {
         const c = el("div", "l-card"), go = el("button", "l-play"), dots = el("button", "dots");
         c.tabIndex = 0; c.setAttribute("role", "button"); c.setAttribute("aria-label", "Open " + p.name); c.title = p.name;
         go.type = "button"; go.title = "Play"; go.setAttribute("aria-label", "Play " + p.name); go.appendChild(icon("play"));
         go.addEventListener("click", ev => { ev.stopPropagation(); playList(p); });
         dots.type = "button"; dots.title = "More"; dots.setAttribute("aria-label", "More for " + p.name); dots.appendChild(icon("dots"));
         dots.addEventListener("click", ev => { ev.stopPropagation(); MD.menu(listItems(p), dots); });
-        const pic = mosaic(p.files); pic.appendChild(go);
+        const pic = mosaic(p.files, p); pic.appendChild(go);
         const words = el("div", "words"), text = el("div");
-        text.append(el("div", "name", p.name), el("div", "by", "Playlist · " + songsWord(p.files.length)));
+        text.append(el("div", "name", p.name), el("div", "by", under(p)));
         words.append(text, dots);
         c.append(pic, words);
         c.addEventListener("click", () => openList(p));
@@ -307,7 +321,7 @@
       const b = el("button", "side-list"), w = el("span", "words");
       b.type = "button"; b.title = p.name;
       w.append(el("b", "", p.name), el("small", "", "Playlist · " + songsWord(p.files.length)));
-      b.append(mosaic(p.files), w);
+      b.append(mosaic(p.files, p), w);
       b.addEventListener("click", () => openList(p));
       MD.right(b, () => listItems(p));
       return b;
@@ -338,7 +352,8 @@
   }
 
   // ==== Add to playlist, from the right-click menu ========================================================
-  MD.playlistsFresh = () => { asked = 0; getLists(); };
+  MD.playlistsFresh = () => { asked = 0; getLists().then(() => { if (body.dataset.lib === "lists") drawLists(); }); };
+  MD.openLists = () => openLib("lists");
   MD.playlistChoices = (songs, name) => {
     const x = MD.extra, files = songs.map(s => s.file);
     return [
@@ -456,12 +471,22 @@
   // ==== A fuller player: speed, sound presets, a control deck on the big view, more keys ===================
   const media = lib.media, bar = $("player"), clock = MD.clock || (t => Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0"));
   const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
-  const SOUNDS = { flat: ["Normal", 0, 0, 0], bass: ["More bass", 6, 0, -1], voice: ["Clear voices", -2, 4, 1],
-    bright: ["Brighter", -1, 0, 5], warm: ["Warm", 3, 1, -3], night: ["Late night (softer highs)", 1, 0, -6] };
+  // each sound: its name, and how much louder or softer (dB) each of the ten bands gets
+  const BANDS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+  const SOUNDS = { flat: ["Normal", [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]], bass: ["More bass", [6, 6, 5, 2, 0, 0, 0, -1, -1, -1]], voice: ["Clear voices", [-4, -3, -2, 0, 2, 4, 4, 3, 1, 0]],
+    bright: ["Brighter", [-1, -1, -1, 0, 0, 0, 1, 3, 5, 5]], warm: ["Warm", [3, 3, 3, 2, 1, 1, 0, -2, -3, -3]], night: ["Late night (softer highs)", [1, 1, 1, 0, 0, 0, -2, -4, -6, -7]],
+    hiphop: ["Hip-hop", [5, 5, 4, 1, -1, 0, 1, 1, 2, 2]], electro: ["Electronic", [5, 4, 2, 0, -2, 0, 1, 2, 4, 4]], rock: ["Rock", [4, 3, 1, -1, -2, 0, 2, 3, 4, 4]],
+    acoustic: ["Acoustic", [2, 2, 2, 1, 1, 0, 1, 2, 2, 1]], small: ["Small speakers", [-6, -2, 3, 4, 2, 0, 1, 2, 2, 1]] };
   const kept_ = (k, d) => MD.kept ? MD.kept(k, d) : d, keep_ = (k, v) => { if (MD.keep) MD.keep(k, v); };
   let speed = +kept_("speed", "1") || 1, sound = kept_("sound", "flat");
   if (!SPEEDS.includes(speed)) speed = 1;
-  if (!SOUNDS[sound]) sound = "flat";
+  // your own: "own" is where the sliders are now, and "own:…" are the ones you saved under a name
+  const tenOf = v => Array.isArray(v) && v.length === 10 ? v.map(x => Math.max(-12, Math.min(12, +x || 0))) : null;
+  let own = null, saved = {};
+  try { own = tenOf(JSON.parse(kept_("sound-own", "null"))); Object.entries(JSON.parse(kept_("sounds-saved", "{}"))).forEach(([n, v]) => { if (tenOf(v)) saved[n] = tenOf(v); }); } catch (e) { /* none yet */ }
+  const isSound = k => !!SOUNDS[k] || k === "own" && !!own || k.startsWith("own:") && !!saved[k.slice(4)];
+  const soundName = k => SOUNDS[k] ? SOUNDS[k][0] : k === "own" ? "Your own" : k.slice(4), gainsOf = k => SOUNDS[k] ? SOUNDS[k][1] : k === "own" ? own : saved[k.slice(4)];
+  if (!isSound(sound)) sound = "flat";
   const speedWord = s => (s === 1 ? "1" : String(s)) + "×";
 
   function applySpeed() {
@@ -473,31 +498,48 @@
   MD.applySpeed = applySpeed;
   function setSpeed(s) { if (MD.away) return MD.toast("Other devices play at normal speed. Stop casting to change it."); speed = s; keep_("speed", String(s)); applySpeed(); sync(); MD.toast && MD.toast(s === 1 ? "Normal speed." : "Playing at " + speedWord(s) + " speed."); }
 
-  // Sound presets: three tone controls the music goes through. Set up on first use, since a computer
-  // only lets a page start sound after a click.
+  // What the music goes through on its way out. Set up on first use, since a computer only lets a page start sound after a click.
+  //   the player -> late (gapless.js lines two songs up with it) -> gate -+-> pre -> ten bands -> out -> the speakers
+  //                      another sound, such as gapless.js's own --------+
   let eq = null;
   function wire() {
     if (eq !== null) return eq;
     try {
-      const C = window.AudioContext || window.webkitAudioContext, ctx = new C();
-      const src = ctx.createMediaElementSource(media), pre = ctx.createGain();
-      const lo = ctx.createBiquadFilter(), mid = ctx.createBiquadFilter(), hi = ctx.createBiquadFilter();
-      lo.type = "lowshelf"; lo.frequency.value = 150;
-      mid.type = "peaking"; mid.frequency.value = 1800; mid.Q.value = 0.9;
-      hi.type = "highshelf"; hi.frequency.value = 6000;
-      src.connect(pre); pre.connect(lo); lo.connect(mid); mid.connect(hi); hi.connect(ctx.destination);
-      eq = { ctx, pre, lo, mid, hi };
+      const C = window.AudioContext || window.webkitAudioContext, ctx = new C({ latencyHint: "balanced" });
+      const src = ctx.createMediaElementSource(media), late = ctx.createDelay(1), gate = ctx.createGain(), pre = ctx.createGain(), out = ctx.createGain();
+      const bands = BANDS.map((f, i) => { const b = ctx.createBiquadFilter(); b.type = i === 0 ? "lowshelf" : i === 9 ? "highshelf" : "peaking"; b.frequency.value = i === 0 ? 40 : i === 9 ? 13000 : f; b.Q.value = 1.1; return b; });
+      src.connect(late); late.connect(gate); gate.connect(pre);
+      bands.reduce((from, b) => { from.connect(b); return b; }, pre).connect(out); out.connect(ctx.destination);
+      eq = { ctx, late, gate, pre, bands, out };
       media.addEventListener("play", () => { if (ctx.state === "suspended") ctx.resume(); });
+      ctx.addEventListener("statechange", () => { if (ctx.state !== "running" && ctx.state !== "closed" && !media.paused) ctx.resume(); });      // another pair of headphones, say
+      tune(0);
     } catch (e) { eq = false; }
     return eq;
+  }
+  /** The bands to the chosen sound. What gets louder is made up for before it, so nothing crackles. */
+  function tune(soft) {
+    const g = gainsOf(sound), t = eq.ctx.currentTime, set = (p, v) => soft ? p.setTargetAtTime(v, t, soft) : p.setValueAtTime(v, t);
+    eq.bands.forEach((b, i) => set(b.gain, g[i]));
+    set(eq.pre.gain, Math.pow(10, -Math.max(0, ...curve(g)) / 20));
+  }
+  /** How the ten sliders work out together, at 60 places from low to high (dB). Bands next to each other add up. */
+  const PLACES = Float32Array.from({ length: 60 }, (_, i) => 20 * Math.pow(1000, i / 59));
+  let ruler = null;
+  function curve(g) {
+    const sum = new Array(60).fill(0), mag = new Float32Array(60), ph = new Float32Array(60);
+    if (!ruler) {
+      const C = window.OfflineAudioContext, ctx = new C(1, 1, 48000);
+      ruler = BANDS.map((f, i) => { const b = ctx.createBiquadFilter(); b.type = i === 0 ? "lowshelf" : i === 9 ? "highshelf" : "peaking"; b.frequency.value = i === 0 ? 40 : i === 9 ? 13000 : f; b.Q.value = 1.1; return b; });
+    }
+    ruler.forEach((b, i) => { if (!g[i]) return; b.gain.value = g[i]; b.getFrequencyResponse(PLACES, mag, ph); mag.forEach((m, k) => { sum[k] += 20 * Math.log10(m); }); });
+    return sum;
   }
   function applySound() {
     if (sound === "flat" && !eq) return;
     const e = wire();
     if (!e) return;
-    const [, l, m, h] = SOUNDS[sound], t = e.ctx.currentTime;
-    e.pre.gain.setTargetAtTime(Math.pow(10, -Math.max(0, l, m, h) / 20), t, 0.05);     // room for the boost, so it doesn't crackle
-    e.lo.gain.setTargetAtTime(l, t, 0.05); e.mid.gain.setTargetAtTime(m, t, 0.05); e.hi.gain.setTargetAtTime(h, t, 0.05);
+    tune(.05);
     if (e.ctx.state === "suspended") e.ctx.resume();
   }
   function setSound(k) { sound = k; keep_("sound", k); applySound(); sync(); }
@@ -506,10 +548,18 @@
     addEventListener("pointerdown", first, true); addEventListener("keydown", first, true);
   }
   const speedMenu = at => MD.menu(SPEEDS.map(s => ({ icon: s === speed ? "check" : "clock", words: s === 1 ? "Normal (1×)" : speedWord(s), run: () => setSpeed(s) })), at, 0, 0, "Speed");
-  const soundMenu = at => MD.menu(Object.entries(SOUNDS).map(([k, v]) => ({ icon: k === sound ? "check" : "wave", words: v[0], run: () => setSound(k) })), at, 0, 0, "Sound");
+  const soundMenu = at => MD.menu([...Object.keys(SOUNDS), ...Object.keys(saved).map(n => "own:" + n), own && "own"].filter(Boolean).map(k => ({ icon: k === sound ? "check" : "wave", words: soundName(k), run: () => setSound(k) }))
+    .concat(MD.studio ? ["-", { icon: "sliders", words: "Equalizer…", run: () => MD.studio.equalizer() }] : []), at, 0, 0, "Sound");
   /** Sound that goes through the tone controls is heard this many seconds later than the player says. */
-  const behind = () => eq ? Math.max(0, Math.min(.5, eq.ctx.outputLatency || eq.ctx.baseLatency || 0)) : 0;
-  MD.player = { speedMenu, soundMenu, speed: () => speed, sound: () => SOUNDS[sound][0], speedWord, behind };
+  const behind = () => eq ? Math.max(0, Math.min(.5, eq.ctx.outputLatency || eq.ctx.baseLatency || 0)) + eq.late.delayTime.value : 0;
+  /** Another player's sound goes the same way as the music (crossfade's), once the music goes through here. */
+  const joined = new WeakSet();
+  const join = other => { if (!eq || joined.has(other)) return; try { eq.ctx.createMediaElementSource(other).connect(eq.pre); joined.add(other); } catch (e) { /* it goes straight to the speakers */ } };
+  MD.player = { speedMenu, soundMenu, speed: () => speed, sound: () => soundName(sound), speedWord, behind, join, wired: () => eq || null, graph: () => { const e = wire(); if (e && e.ctx.state === "suspended") e.ctx.resume(); return e || null; }, setSpeed,
+    eq: { BANDS, SOUNDS, curve, chosen: () => sound, gains: () => [...gainsOf(sound)], choose: setSound, names: () => Object.keys(saved),
+      slide: g => { own = tenOf(g); keep_("sound-own", JSON.stringify(own)); setSound("own"); },
+      save: n => { saved[n] = tenOf(gainsOf(sound)); keep_("sounds-saved", JSON.stringify(saved)); setSound("own:" + n); },
+      drop: n => { delete saved[n]; keep_("sounds-saved", JSON.stringify(saved)); if (sound === "own:" + n) setSound("flat"); } } };
 
   // the deck under the big cover: seek bar, the main buttons, and a row of extras
   const sideNow = card.querySelector(".side-now");
@@ -565,8 +615,8 @@
     if (l) { d.like.setAttribute("aria-pressed", l.getAttribute("aria-pressed") === "true"); d.like.title = l.title; d.like.lastChild.textContent = l.getAttribute("aria-pressed") === "true" ? "Liked" : "Like"; }
     d.speed.lastChild.textContent = speedWord(speed); d.speed.classList.toggle("on", speed !== 1);
     d.speed.title = "Speed: " + (speed === 1 ? "normal" : speedWord(speed));
-    d.sound.lastChild.textContent = SOUNDS[sound][0].replace(/ \(.*\)$/, ""); d.sound.classList.toggle("on", sound !== "flat");
-    d.sound.title = "Sound: " + SOUNDS[sound][0];
+    d.sound.lastChild.textContent = soundName(sound).replace(/ \(.*\)$/, ""); d.sound.classList.toggle("on", sound !== "flat");
+    d.sound.title = "Sound: " + soundName(sound);
     d.vol.value = p.vol.value; d.vol.style.setProperty("--at", d.vol.value + "%");
     copy(p.mute, d.mute);
     drawTime();

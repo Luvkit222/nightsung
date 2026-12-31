@@ -95,7 +95,7 @@ VIDEO_MARK = "@@VIDEO@@"       # ...and videos.py
 VIDEOS_WAIT = "Music videos have to wait until YouTube is back. Click Try again then."
 FINDER_FILE = APP_DIR / "songfinder.py"        # looks up a song's words
 FIND_MARK = "@@FIND@@"
-PAGE_PARTS = {"/launch.js": "text/javascript", "/insync.js": "text/javascript", "/library.js": "text/javascript", "/library.css": "text/css", "/more.js": "text/javascript", "/more.css": "text/css",
+PAGE_PARTS = {"/launch.js": "text/javascript", "/gapless.js": "text/javascript", "/cards.js": "text/javascript", "/studio.js": "text/javascript", "/visual.js": "text/javascript", "/depth.js": "text/javascript", "/studio.css": "text/css", "/copylists.js": "text/javascript", "/covers.js": "text/javascript", "/covers.css": "text/css", "/insync.js": "text/javascript", "/library.js": "text/javascript", "/library.css": "text/css", "/more.js": "text/javascript", "/more.css": "text/css",
               "/newer.js": "text/javascript", "/latest.js": "text/javascript", "/latest.css": "text/css",
               "/assist.js": "text/javascript", "/assist.css": "text/css",
               "/phone.js": "text/javascript", "/phone.css": "text/css",
@@ -156,6 +156,8 @@ OPTIONS = {
     "tell_ready": (True, None),                             # a Windows message when a download is done
     "cover_colours": (True, None),                          # the page takes on the colours of the cover that's playing
     "launch": ("hole", ("hole", "record", "covers", "city", "stars", "rings", "surprise", "simple", "off")),   # what plays while the app starts (launch.js)
+    "discord": (False, None),                              # the song you're playing in your Discord status (presence.py)
+    "discord_id": ("", None),
     "stay_open": (False, None),                             # keep going when its window is closed
     "auto_tempo": (True, None),                             # work out each song's tempo, in the background (tempo.py)
     "auto_update": (True, None),                            # get new versions by itself (updater.py)
@@ -2409,6 +2411,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self._send_bytes(body, "image/png" if body[:4] == b"\x89PNG" else "image/jpeg", "private, max-age=604800")
             else:
                 self.send_error(404)
+        elif path == "/api/listcover":         # a playlist's own picture
+            query = urllib.parse.parse_qs(self.path.partition("?")[2])
+            body = APP.more.copied.cover((query.get("id") or [""])[0]) if self._is_art((query.get("t") or [""])[0]) else None
+            if body:
+                self._send_bytes(body, "image/png" if body[:4] == b"\x89PNG" else "image/jpeg", "private, max-age=604800")
+            else:
+                self.send_error(404)
         elif path == "/api/copy":              # another version of a song, to listen to first
             query = urllib.parse.parse_qs(self.path.partition("?")[2])
             if not self._is_token((query.get("t") or [""])[0]):
@@ -2419,18 +2428,43 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self._send_media(file)
             else:
                 self.send_error(404)
+        elif path == "/mini.html":              # the small window that stays on top (desktop/src/mini.rs)
+            try:
+                self._send_bytes((APP_DIR / "mini.html").read_bytes(), "text/html; charset=utf-8", "no-store")
+            except OSError:
+                self.send_error(404)
+        elif path in ("/api/join", "/api/part"):        # two songs without a gap, and a part of a song that was split
+            query = urllib.parse.parse_qs(self.path.partition("?")[2])
+            one = lambda name: (query.get(name) or [""])[0]
+            if self._token() != APP.token or not self._is_token(one("t")):       # not for a phone
+                self.send_error(403)
+                return
+            if path.endswith("part"):
+                file = APP.more.studio.parts(one("file")).get(one("n"))
+                body, kind, more = file.read_bytes() if file else b"", "audio/wav", {}
+            else:
+                a, b = APP.book.path(one("a")), APP.book.path(one("b"))
+                rate = int(one("rate")) if one("rate").isdigit() else 0
+                made = APP.more.studio.join(a, b, rate) if a and b and 8000 <= rate <= 192000 else None
+                body, kind, more = (made[0], "audio/wav", {"X-Split": "%.6f" % made[1]}) if made else (b"", "", {})
+            if body:
+                self._send_bytes(body, kind, "no-store", more)
+            else:
+                self.send_error(404)
         elif path == "/favicon.ico":
             self.send_response(204)
             self.end_headers()
         else:
             self.send_error(404)
 
-    def _send_bytes(self, body, kind, cache):
+    def _send_bytes(self, body, kind, cache, more=None):
         self.send_response(200)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", cache)
         self.send_header("X-Content-Type-Options", "nosniff")
+        for name, value in (more or {}).items():
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(body)
 
