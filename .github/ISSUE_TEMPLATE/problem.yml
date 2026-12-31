@@ -12,8 +12,8 @@ body:
     id: version
     attributes:
       label: Which version?
-      description: "In Nightsung: Settings, Updates."
-      placeholder: "1.1.0"
+      description: "In Nightsung: Settings, About."
+      placeholder: "1.6.1"
     validations:
       required: true
   - type: dropdown

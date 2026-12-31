@@ -55,7 +55,7 @@
     words.append(name, says); top.append(logo, words, main);
     const page = el("a", "btn", "Its page on GitHub"); page.href = "https://github.com/Luvkit222/nightsung"; page.target = "_blank"; page.rel = "noopener noreferrer";
     const bug = el("a", "btn", "Report a problem"); bug.href = page.href + "/issues"; bug.target = "_blank"; bug.rel = page.rel;
-    const links = el("div", "ab-links"); links.append(page, bug);
+    const links = el("div", "ab-links"); const chat = el("a", "btn", "Chat on Discord"); chat.href = "https://discord.gg/cEKeZqtp22"; chat.target = "_blank"; chat.rel = page.rel; links.append(chat, page, bug);
     about.append(el("h3", "", "About Nightsung"), top, MD.switchRow("auto_update", "Update by itself", "New versions download in the background and go in the next time you close Nightsung. Off: you choose when."), links);
     const list = el("section", "choices"), ul = el("ul", "ab-list"), say = el("p", "grey set-note"), rest = btn("Show older versions", () => { all = true; S.sign = ""; draw(); });
     list.append(el("h3", "", "What's new"), say, ul, rest);

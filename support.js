@@ -11,7 +11,7 @@
     { name: "All links", url: "https://luvkit222.github.io/" },     // TikTok and others go on that page: no new version needed for it
     { name: "Instagram", url: "https://www.instagram.com/luvkit222/" },
     { name: "GitHub",    url: "https://github.com/Luvkit222" },
-    { name: "Discord",   url: "" },                        // paste the invite link here, e.g. https://discord.gg/…
+    { name: "Discord",   url: "https://discord.gg/cEKeZqtp22" },
   ];
 
   // The free projects this app is built on (full list with licenses: CREDITS.md)

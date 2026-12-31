@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
+  - name: Ask or chat on Discord
+    url: https://discord.gg/cEKeZqtp22
+    about: Questions, ideas, and news about the next version.
   - name: How does it work?
     url: https://github.com/Luvkit222/nightsung/blob/main/docs/GUIDE.md
     about: The guide goes through the app page by page.

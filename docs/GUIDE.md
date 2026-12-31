@@ -2,6 +2,47 @@
 
 Everything the app does, page by page. New here? Start with the [front page](../README.md).
 
+## What's in here
+
+- [How it looks](#how-it-looks)
+- [Install it](#install-it)
+- [Updates](#updates)
+- [Start it](#start-it)
+- [Download music](#download-music)
+- [Download from SoundCloud](#download-from-soundcloud)
+- [Play your music](#play-your-music)
+- [Visualizer and moving covers](#visualizer-and-moving-covers)
+- [Music in more than one place](#music-in-more-than-one-place)
+- [Drag songs in](#drag-songs-in)
+- [Copy your Spotify playlists](#copy-your-spotify-playlists)
+- [Make covers your own](#make-covers-your-own)
+- [Mix, split and share a song](#mix-split-and-share-a-song)
+- [Edit a song](#edit-a-song)
+- [Lyrics that follow along](#lyrics-that-follow-along)
+- [Your profile, and artist pictures](#your-profile-and-artist-pictures)
+- [Where your music goes](#where-your-music-goes)
+- [Choose how much it does by itself](#choose-how-much-it-does-by-itself)
+- [See how long it will take](#see-how-long-it-will-take)
+- [Get the music videos](#get-the-music-videos)
+- [Finish incomplete albums](#finish-incomplete-albums)
+- [Fix file names and titles](#fix-file-names-and-titles)
+- [Keep your library healthy](#keep-your-library-healthy)
+- [Ask AI](#ask-ai)
+- [Music match: see what you have](#music-match-see-what-you-have)
+- [Watch it work](#watch-it-work)
+- [If something goes wrong](#if-something-goes-wrong)
+- [While you sleep, and more](#while-you-sleep-and-more)
+- [The assistant](#the-assistant)
+- [On your phone](#on-your-phone)
+- [Home](#home)
+- [YouTube next to your music](#youtube-next-to-your-music)
+- [Your Wrapped](#your-wrapped)
+- [Listening](#listening)
+- [Music that comes by itself](#music-that-comes-by-itself)
+- [Take it with you](#take-it-with-you)
+- [Other buttons](#other-buttons)
+- [Who made it](#who-made-it)
+
 ## How it looks
 
 It looks like a music app: dark, with a menu down the left side (Home, Search, Library, Tools, your playlists), big album covers, and the player in a bar along the bottom. The bottom of the menu has the sun/moon button (light or dark, remembered), **Settings** and the heart (who made it, and where to follow). In a narrow window the menu shrinks to a strip of icons.
@@ -16,8 +57,8 @@ The app remembers your songs and their covers, so when you start it again they s
 
 There are two downloads on the [Releases page](https://github.com/Luvkit222/nightsung/releases). Both hold the same app.
 
-- **The setup** (`Nightsung-Setup-1.6.0.exe`): double-click it, pick the folder you want, tick **Put a shortcut on the desktop** if you want one, and click **Install**. To remove the app, use **Settings > Apps** in Windows. Your music, settings and playlists stay.
-- **The zip** (`Nightsung-1.6.0.zip`): nothing is installed. Unpack all of it into a folder of your own and double-click **Nightsung** in there. To remove it, delete the folder.
+- **The setup** (`Nightsung-Setup-1.6.1.exe`): double-click it, pick the folder you want, tick **Put a shortcut on the desktop** if you want one, and click **Install**. To remove the app, use **Settings > Apps** in Windows. Your music, settings and playlists stay.
+- **The zip** (`Nightsung-1.6.1.zip`): nothing is installed. Unpack all of it into a folder of your own and double-click **Nightsung** in there. To remove it, delete the folder.
 
 It needs Python 3.11 or newer; if that's missing, the setup tells you how to get it from the Microsoft Store.
 
@@ -364,7 +405,7 @@ Click **YouTube** in the menu, or press **Ctrl+Y**, and YouTube opens on the rig
 - When a video starts, your music pauses, and goes on when the video stops. Start your music yourself, and the video pauses.
 - **Look on YouTube**, on any song, opens here too.
 
-This needs the window program of version 1.6.0. If you got 1.6.0 through the update inside the app, download the setup once and run it over your copy; your songs and settings stay. Without it, links open in your browser as before.
+This needs the window program of version 1.6.0 or newer. If you got it through the update inside the app, download the setup once and run it over your copy; your songs and settings stay. Without it, links open in your browser as before.
 
 ## Your Wrapped
 
@@ -405,6 +446,8 @@ On the Health page, **Space your music takes** shows which artists and kinds of 
 
 ## Who made it
 
-Nightsung is made by **Luvkit**: [luvkit222.github.io](https://luvkit222.github.io/). In the app, the heart button at the bottom of the menu says the same. Now and then (at most once every two weeks, never in your first few uses) a small card shows it in the corner; **Don't show this again** turns that off for good.
+Nightsung is made by **Luvkit**: [luvkit222.github.io](https://luvkit222.github.io/). Questions, ideas or just want to talk about it? Come to the [Discord server](https://discord.gg/cEKeZqtp22).
+
+In the app, the heart button at the bottom of the menu says the same. Now and then (at most once every two weeks, never in your first few uses) a small card shows it in the corner; **Don't show this again** turns that off for good.
 
 The free projects it's built on are in [CREDITS.md](../CREDITS.md).
